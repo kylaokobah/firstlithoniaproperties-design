@@ -773,3 +773,60 @@ textarea::placeholder {
     font-size: 25px;
   }
 }
+.stay-movements-heading {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.stay-movements-heading > svg {
+  flex-shrink: 0;
+  margin-top: 9px;
+}
+.stay-movements-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stay-movements-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 8px;
+  color: var(--brand-blue);
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+}
+.stay-movements-tabs button[aria-selected="true"] {
+  color: var(--brand-cream);
+  background: var(--brand-blue);
+  border-color: var(--brand-orange);
+}
+.stay-movements-tabs button:hover {
+  border-color: var(--brand-orange);
+}
+.stay-movements-tabs button:focus-visible,
+.stay-movements-card [role="tabpanel"]:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 3px;
+}
+.stay-movements-tabs .count-tag {
+  margin-left: 2px;
+}
+.stay-movements-caption {
+  padding: 14px 24px 6px;
+  color: #394f64;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.stay-movements-card .arrival-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stay-movements-card .arrival-date {
+  flex-shrink: 0;
+}

@@ -72,6 +72,8 @@ import type {
 } from "@/lib/types";
 import type { PortfolioData } from "@/lib/portfolio-types";
 import { loadWorkspaceAccess } from "@/lib/access";
+import { propertyToday, stayMovements } from "@/lib/stay-movements";
+import StayMovementsCard from "./stay-movements-card";
 
 const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
   loading: () => (
@@ -297,12 +299,23 @@ export default function Workspace({
   const [toast, setToast] = useState("");
   const [search, setSearch] = useState("");
   const [mobile, setMobile] = useState(false);
-  const [anchor, setAnchor] = useState(iso(new Date()));
+  const [anchor, setAnchor] = useState(propertyToday);
   const [propertyFilter, setPropertyFilter] = useState("all");
   const [calendarMode, setCalendarMode] = useState<"timeline" | "list">(
     "timeline",
   );
-  const today = iso(new Date());
+  const [today, setToday] = useState(propertyToday);
+  useEffect(() => {
+    const refreshDay = () => setToday(propertyToday());
+    const interval = window.setInterval(refreshDay, 60_000);
+    window.addEventListener("focus", refreshDay);
+    document.addEventListener("visibilitychange", refreshDay);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshDay);
+      document.removeEventListener("visibilitychange", refreshDay);
+    };
+  }, []);
   const close = useCallback(() => {
     setModal(null);
     setError("");
@@ -497,12 +510,7 @@ export default function Workspace({
       return n + state.units.filter((u) => u.property_id === p.id).length;
     return n + new Set(current.map((r) => r.unit_id)).size;
   }, 0);
-  const arrivals = reservations.filter(
-    (r) =>
-      r.channel !== "owner" &&
-      r.check_in >= today &&
-      r.check_in < addDays(today, 7),
-  );
+  const { arrivals } = stayMovements(reservations, today);
   const upcoming = [...filtered]
     .filter((r) => r.check_out > today)
     .sort((a, b) => a.check_in.localeCompare(b.check_in));
@@ -1214,56 +1222,13 @@ export default function Workspace({
                 </section>
               )}
               <div className="below-calendar">
-                <section className="card arrivals-card">
-                  <div className="section-heading">
-                    <h2>
-                      Next arrivals{" "}
-                      <span className="count-tag">{arrivals.length}</span>
-                    </h2>
-                    <CalendarDays size={18} />
-                  </div>
-                  {arrivals.length ? (
-                    arrivals
-                      .sort((a, b) => a.check_in.localeCompare(b.check_in))
-                      .slice(0, 3)
-                      .map((r) => (
-                        <button
-                          className="arrival-item"
-                          key={r.id}
-                          onClick={() =>
-                            setModal({ type: "detail", reservation: r })
-                          }
-                        >
-                          <span className={`avatar ${r.channel}`}>
-                            {initials(r.guest_name)}
-                          </span>
-                          <span className="arrival-name">
-                            <strong>{r.guest_name}</strong>
-                            <small>
-                              {
-                                state.properties.find(
-                                  (p) => p.id === r.property_id,
-                                )?.name
-                              }{" "}
-                              ·{" "}
-                              {state.units.find((u) => u.id === r.unit_id)
-                                ?.name || "Whole home"}
-                            </small>
-                          </span>
-                          <span className="arrival-date">
-                            {shortDate(r.check_in)}
-                            <small>
-                              {nights(r.check_in, r.check_out)} nights
-                            </small>
-                          </span>
-                        </button>
-                      ))
-                  ) : (
-                    <div className="quiet-empty">
-                      No arrivals in the next 7 days.
-                    </div>
-                  )}
-                </section>
+                <StayMovementsCard
+                  state={state}
+                  today={today}
+                  onSelect={(reservation) =>
+                    setModal({ type: "detail", reservation })
+                  }
+                />
                 <section className="card connection-summary">
                   <div className="section-heading">
                     <h2>Keep every calendar in step</h2>
