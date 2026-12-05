@@ -22,6 +22,12 @@ This flow uses owner attestation. It sends no email, needs no SMTP, and does not
 
 Routes verify database-backed sessions and current permissions on each request. Cookie-authenticated writes require same-origin JSON. Role resolution happens before owner data loads. Inspection access includes the active assignment; draft, upload, download, submission, and review operations recheck authorization. Only the owner schedules, assigns, approves access, and reviews submissions. These are server/application boundaries; the PostgreSQL runtime role is a service identity rather than a database login for each person.
 
+## Room setup
+
+In **Furnished properties**, edit a property, enable **Allow individual room reservations**, then use **Add room** to enter each room name before choosing **Save property**. Each room needs a unique name of 1–80 characters; a property supports up to 30 rooms. Room mode requires at least one saved room. No room names or counts are inferred from the bedroom count.
+
+Property details, room mode, existing room renames, and new rooms save atomically. Each room retains its stable ID, so bookings, cleaning visits, inspections, and calendar mappings remain attached. Omitting an existing room from a save does not delete it. Whole-property owner/maintenance blocks also cover rooms added later. Room changes share the physical property's transaction lock with booking and calendar changes. Existing room calendar connections and future room stays must be resolved before turning room mode off.
+
 ## Private owner-reference import
 
 Actual property addresses and vendor contacts stay out of source. Optionally set `COHOST_OWNER_REFERENCE_JSON` privately to an object with `properties` and `contacts` arrays. Property records contain `name`, `location`, `bedrooms`, `bathrooms`, `shared`, and `color`. Contacts contain `name`, `category`, optional `company`, `phone`, `email`, `property_name`, `availability`, `rate`, and `notes`.

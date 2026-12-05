@@ -1336,14 +1336,27 @@ export default function Workspace({
                     </div>
                     <div className="room-chips">
                       {p.shared ? (
-                        state.units
-                          .filter((u) => u.property_id === p.id)
-                          .map((u) => (
-                            <span key={u.id}>
-                              <DoorOpen size={14} />
-                              {u.name}
-                            </span>
-                          ))
+                        state.units.some(
+                          (unit) => unit.property_id === p.id,
+                        ) ? (
+                          state.units
+                            .filter((u) => u.property_id === p.id)
+                            .map((u) => (
+                              <span key={u.id}>
+                                <DoorOpen size={14} />
+                                {u.name}
+                              </span>
+                            ))
+                        ) : (
+                          <button
+                            className="text-button"
+                            onClick={() =>
+                              setModal({ type: "property", property: p })
+                            }
+                          >
+                            <Plus size={15} /> Add rooms
+                          </button>
+                        )
                       ) : (
                         <span>
                           <Home size={14} />
@@ -1956,12 +1969,13 @@ export default function Workspace({
       )}
       {modal?.type === "property" && (
         <PropertyForm
+          key={modal.property.id}
           property={modal.property}
           state={state}
           busy={busy}
           error={error}
           onClose={close}
-          onSubmit={async (event) => {
+          onSubmit={async (event, rooms) => {
             event.preventDefault();
             const f = new FormData(event.currentTarget);
             const p = modal.property;
@@ -1971,12 +1985,11 @@ export default function Workspace({
                 location: String(f.get("location")),
                 shared: f.get("shared") === "on",
               };
-              const roomNames = state.units
-                .filter((u) => u.property_id === p.id)
-                .map((u) => ({
-                  ...u,
-                  name: String(f.get(`room-${u.id}`) || u.name),
-                }));
+              const roomNames = rooms.map((room) => ({
+                ...room,
+                property_id: p.id,
+                name: room.name.trim(),
+              }));
               if (
                 !value.shared &&
                 state.reservations.some(
@@ -1990,21 +2003,34 @@ export default function Workspace({
                 throw new Error(
                   "Clear future room stays before turning off room reservations.",
                 );
+              if (
+                !value.shared &&
+                state.feeds.some(
+                  (feed) =>
+                    feed.property_id === p.id &&
+                    feed.unit_id &&
+                    !feed.archived_at,
+                )
+              )
+                throw new Error(
+                  "Remove room calendar connections before turning off room reservations.",
+                );
               if (mode === "demo")
                 setState((s) => ({
                   ...s,
                   properties: s.properties.map((x) =>
                     x.id === p.id ? { ...x, ...value } : x,
                   ),
-                  units: s.units.map(
-                    (u) => roomNames.find((x) => x.id === u.id) || u,
-                  ),
+                  units: [
+                    ...s.units.filter((unit) => unit.property_id !== p.id),
+                    ...roomNames,
+                  ],
                 }));
               else {
-                await api(`/api/properties/${p.id}`, "PATCH", value);
-                for (const u of roomNames)
-                  if (u.name !== state.units.find((x) => x.id === u.id)?.name)
-                    await api(`/api/units/${u.id}`, "PATCH", { name: u.name });
+                await api(`/api/properties/${p.id}`, "PATCH", {
+                  ...value,
+                  rooms: roomNames.map(({ id, name }) => ({ id, name })),
+                });
                 await reload();
               }
               notify("Property details saved.");
@@ -2744,6 +2770,7 @@ function ReservationDetail({
     </div>
   );
 }
+type PropertyRoomDraft = Pick<Unit, "id" | "name">;
 function PropertyForm({
   property: p,
   state,
@@ -2756,52 +2783,193 @@ function PropertyForm({
   state: State;
   busy: boolean;
   error: string;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (e: FormEvent<HTMLFormElement>, rooms: PropertyRoomDraft[]) => void;
   onClose: () => void;
 }) {
+  const [shared, setShared] = useState(p.shared);
+  const [rooms, setRooms] = useState<PropertyRoomDraft[]>(() =>
+    state.units
+      .filter((room) => room.property_id === p.id)
+      .map(({ id, name }) => ({ id, name })),
+  );
+  const [originalRoomIds] = useState(
+    () =>
+      new Set(
+        state.units
+          .filter((room) => room.property_id === p.id)
+          .map((room) => room.id),
+      ),
+  );
+  const [roomError, setRoomError] = useState("");
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const submitted = (
+      shared ? rooms : rooms.filter((room) => originalRoomIds.has(room.id))
+    ).map((room) => ({ ...room, name: room.name.trim() }));
+    if (shared && !submitted.length) {
+      setRoomError(
+        "Add at least one room before enabling individual room reservations.",
+      );
+      return;
+    }
+    if (submitted.length > 30) {
+      setRoomError("A property can have up to 30 individual rooms.");
+      return;
+    }
+    if (submitted.some((room) => !room.name || room.name.length > 80)) {
+      setRoomError("Enter a room name of 1–80 characters for every room.");
+      return;
+    }
+    if (
+      new Set(submitted.map((room) => room.name.toLowerCase())).size !==
+      submitted.length
+    ) {
+      setRoomError("Give each room a different name.");
+      return;
+    }
+    setRoomError("");
+    onSubmit(event, submitted);
+  }
   return (
     <ModalFrame
       title={`Edit ${p.name}`}
-      description="Update property details and provisional room names."
+      description="Update property details, add rooms, and edit room names."
       onClose={onClose}
     >
-      <form className="stack-form" onSubmit={onSubmit}>
+      <form className="stack-form" onSubmit={submit}>
         <label>
           Property name
-          <input name="name" defaultValue={p.name} required maxLength={150} />
+          <input
+            name="name"
+            defaultValue={p.name}
+            required
+            maxLength={100}
+            disabled={busy}
+          />
         </label>
         <label>
           Location
-          <input name="location" defaultValue={p.location} maxLength={300} />
+          <input
+            name="location"
+            defaultValue={p.location}
+            maxLength={200}
+            disabled={busy}
+          />
         </label>
         <label className="checkbox-label">
-          <input type="checkbox" name="shared" defaultChecked={p.shared} />
+          <input
+            type="checkbox"
+            name="shared"
+            checked={shared}
+            onChange={(event) => {
+              setShared(event.currentTarget.checked);
+              setRoomError("");
+            }}
+            disabled={busy}
+          />
           Allow individual room reservations
         </label>
         <p className="field-help">
           Turning off room reservations requires clearing future room stays and
           room calendar connections first.
         </p>
-        {state.units
-          .filter((u) => u.property_id === p.id)
-          .map((u) => (
-            <label key={u.id}>
-              Room name
-              <input
-                name={`room-${u.id}`}
-                defaultValue={u.name}
-                maxLength={100}
-                required
-              />
-            </label>
-          ))}
-        {error && (
+        {shared && (
+          <div
+            className="stack-form"
+            role="group"
+            aria-labelledby="property-rooms-label"
+          >
+            <div>
+              <strong id="property-rooms-label">Individual rooms</strong>
+              <p className="field-help">
+                Add one entry for each room you rent separately. Room names
+                appear in the calendar and listing connections.
+              </p>
+            </div>
+            {!rooms.length && (
+              <p className="field-help">
+                No rooms added yet. Choose Add room and enter its name.
+              </p>
+            )}
+            {rooms.map((room, index) => (
+              <div
+                key={room.id}
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "flex-end",
+                  flexWrap: "wrap",
+                }}
+              >
+                <label style={{ flex: "1 1 180px" }}>
+                  Room {index + 1} name
+                  <input
+                    name={`room-${room.id}`}
+                    value={room.name}
+                    placeholder="e.g. Blue room"
+                    maxLength={80}
+                    required
+                    disabled={busy}
+                    onChange={(event) => {
+                      const name = event.currentTarget.value;
+                      setRooms((current) =>
+                        current.map((entry) =>
+                          entry.id === room.id ? { ...entry, name } : entry,
+                        ),
+                      );
+                      setRoomError("");
+                    }}
+                  />
+                </label>
+                {!originalRoomIds.has(room.id) && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={busy}
+                    aria-label={`Remove unsaved room ${index + 1}`}
+                    style={{ marginBottom: 12 }}
+                    onClick={() => {
+                      setRooms((current) =>
+                        current.filter((entry) => entry.id !== room.id),
+                      );
+                      setRoomError("");
+                    }}
+                  >
+                    Remove draft
+                  </button>
+                )}
+              </div>
+            ))}
+            <Button
+              disabled={busy || rooms.length >= 30}
+              onClick={() => {
+                const id = crypto.randomUUID();
+                setRooms((current) =>
+                  current.length < 30
+                    ? [...current, { id, name: "" }]
+                    : current,
+                );
+                setRoomError("");
+              }}
+            >
+              <Plus size={16} /> Add room
+            </Button>
+            {rooms.length >= 30 && (
+              <p className="field-help">
+                This property has reached the 30-room limit.
+              </p>
+            )}
+          </div>
+        )}
+        {(roomError || error) && (
           <div className="form-error" role="alert">
-            {error}
+            {roomError || error}
           </div>
         )}
         <div className="modal-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
           <Button kind="primary" type="submit" disabled={busy}>
             Save property
           </Button>

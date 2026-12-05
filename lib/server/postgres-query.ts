@@ -31,6 +31,8 @@ const rpcDefinitions = {
   apply_feed_snapshot: { p_feed: "uuid", p_events: "jsonb", p_lease: "uuid" },
   fail_feed_sync: { p_feed: "uuid", p_lease: "uuid", p_error: "text" },
   configure_property: { p_workspace: "uuid", p_property: "uuid", p_updates: "jsonb" },
+  save_property_rooms: { p_workspace: "uuid", p_property: "uuid", p_updates: "jsonb", p_rooms: "jsonb" },
+  rename_property_room: { p_workspace: "uuid", p_room: "uuid", p_name: "text" },
   create_calendar_feed: { p_workspace: "uuid", p_property: "uuid", p_unit: "uuid", p_channel: "text", p_label: "text", p_url: "text" },
   archive_calendar_feed: { p_workspace: "uuid", p_feed: "uuid", p_restore: "boolean" },
   save_portfolio_property: { p_workspace: "uuid", p_id: "uuid", p_values: "jsonb" },

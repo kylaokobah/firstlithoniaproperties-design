@@ -30,7 +30,7 @@ try {
     await client.query("BEGIN");
     const migrations = await loadMigrations(fileURLToPath(new URL("../database/migrations/", import.meta.url)));
     // Exclude permission/schedule DDL, which targets global runtime configuration.
-    for (const migration of migrations.filter((item) => Number(item.name.slice(0, 3)) <= 5 || /^(008|009)_/.test(item.name))) {
+    for (const migration of migrations.filter((item) => Number(item.name.slice(0, 3)) <= 5 || /^(008|009|010)_/.test(item.name))) {
       const isolatedSql = migration.sql
         .replace(/create extension if not exists pgcrypto;/gi, "")
         .replace(/\bpublic\./g, `${schema}.`)
@@ -222,6 +222,88 @@ try {
   assert.equal(finalFile.object_path, `${workspace}/${uploadJob}/${finalFile.id}.pdf`);
   await rejects(reserve(), /upload limit/);
   completed.push("upload reservation checks active assignment/state and concurrent requests cannot exceed 100 files");
+
+  // New room inventory is tested on its own property; existing booking and
+  // inspection fixtures above are never renamed or expanded by these checks.
+  const roomProperty = await call("save_portfolio_property", [workspace, null, JSON.stringify({
+    name: "Isolated room setup", bedrooms: 2, bathrooms: 1, rental_type: "furnished",
+  })]);
+  const nonRental = await call("save_portfolio_property", [workspace, null, JSON.stringify({
+    name: "Isolated unfurnished asset", bedrooms: 2, bathrooms: 1, rental_type: "unfurnished",
+  })]);
+  const firstRoom = randomUUID(), secondRoom = randomUUID();
+  const roomPlan = [{ id: firstRoom, name: "  East bedroom  " }, { id: secondRoom, name: "West bedroom" }];
+  const saveRooms = (propertyId, updates, rooms, scope = workspace) =>
+    call("save_property_rooms", [scope, propertyId, JSON.stringify(updates), JSON.stringify(rooms)]);
+  const propertySettings = async () => (await query(`SELECT name,location,shared FROM ${schema}.properties WHERE id=$1`, [roomProperty.id])).rows[0];
+  const savedRooms = async () => (await query(`SELECT id,property_id,name FROM ${schema}.units WHERE property_id=$1 ORDER BY id`, [roomProperty.id])).rows;
+  const roomFailure = /room|property|workspace|furnished|30|limit/i;
+  const initialSettings = await propertySettings();
+  await rejects(saveRooms(roomProperty.id, { shared: true }, roomPlan, randomUUID()), roomFailure);
+  await rejects(saveRooms(nonRental.id, { shared: true }, roomPlan), roomFailure);
+  await rejects(saveRooms(roomProperty.id, { shared: true }, []), roomFailure);
+  await rejects(saveRooms(roomProperty.id, { name: "Must roll back" }, roomPlan), roomFailure);
+  assert.deepEqual(await propertySettings(), initialSettings);
+  assert.equal((await savedRooms()).length, 0);
+
+  const configured = await saveRooms(roomProperty.id, { shared: true, name: "Isolated named rooms" }, roomPlan);
+  assert.equal(configured.property.id, roomProperty.id);
+  assert.equal(configured.property.shared, true);
+  assert.equal(configured.units.length, 2);
+  assert.deepEqual(new Set(configured.units.map((unit) => unit.name)), new Set(["East bedroom", "West bedroom"]));
+  const firstSaved = await savedRooms();
+  await saveRooms(roomProperty.id, { shared: true, name: "Isolated named rooms" }, roomPlan);
+  assert.deepEqual(await savedRooms(), firstSaved, "Repeating stable room IDs must not add duplicate inventory");
+  await saveRooms(roomProperty.id, {}, [{ id: firstRoom, name: "North bedroom" }]);
+  assert.equal((await savedRooms()).length, 2, "Omitting an existing room must never delete it");
+  assert.equal((await savedRooms()).find((unit) => unit.id === secondRoom).name, "West bedroom");
+  await call("create_reservation", [workspace, roomProperty.id, null, "Isolated whole-property block", "2035-02-01", "2035-02-03", "owner", ""]);
+  const laterRoom = randomUUID();
+  await saveRooms(roomProperty.id, {}, [{ id: laterRoom, name: "Spare bedroom" }]);
+  await rejects(call("create_reservation", [workspace, roomProperty.id, laterRoom, "Isolated newly added room", "2035-02-01", "2035-02-03", "direct", ""]), /CONFLICT:/);
+  completed.push("room setup is scoped and furnished-only; atomic enable/add, stable-ID retry and omitted-room preservation work");
+
+  const stableSettings = await propertySettings(), stableUnits = await savedRooms();
+  const foreignRoomBefore = (await query(`SELECT * FROM ${schema}.units WHERE id=$1`, [room1])).rows[0];
+  const rejectedRoomPlans = [
+    [{ id: firstRoom, name: "WEST BEDROOM" }],
+    [{ id: firstRoom, name: " Same name " }, { id: secondRoom, name: "same NAME" }],
+    [{ id: firstRoom, name: "Valid first value" }, { id: firstRoom, name: "Repeated identity" }],
+    [{ id: randomUUID(), name: " " }],
+    [{ id: randomUUID(), name: "x".repeat(81) }],
+    [{ id: room1, name: "A foreign room cannot move" }],
+  ];
+  for (const plan of rejectedRoomPlans) {
+    await rejects(saveRooms(roomProperty.id, { name: "Must roll back", location: "Must roll back" }, plan), roomFailure);
+    assert.deepEqual(await propertySettings(), stableSettings, "A room failure must roll back the property settings too");
+    assert.deepEqual(await savedRooms(), stableUnits, "Invalid names or identities must not partially change inventory");
+  }
+  assert.deepEqual((await query(`SELECT * FROM ${schema}.units WHERE id=$1`, [room1])).rows[0], foreignRoomBefore);
+  await saveRooms(roomProperty.id, {}, [{ id: firstRoom, name: "West bedroom" }, { id: secondRoom, name: "North bedroom" }]);
+  assert.equal((await savedRooms()).find((unit) => unit.id === firstRoom).name, "West bedroom");
+  assert.equal((await savedRooms()).find((unit) => unit.id === secondRoom).name, "North bedroom");
+  const renameRace = await Promise.allSettled([
+    call("rename_property_room", [workspace, firstRoom, "Concurrent common room"]),
+    call("rename_property_room", [workspace, secondRoom, "CONCURRENT COMMON ROOM"]),
+  ]);
+  assert.equal(renameRace.filter((result) => result.status === "fulfilled").length, 1, "Legacy room rename calls must share case-insensitive name protection");
+  assert.match(renameRace.find((result) => result.status === "rejected").reason.message, roomFailure);
+  assert.equal(new Set((await savedRooms()).map((unit) => unit.name.toLowerCase())).size, 3);
+  await rejects(call("rename_property_room", [randomUUID(), firstRoom, "Foreign rename"]), roomFailure);
+  completed.push("invalid or duplicate room names and foreign identities roll back all settings and inventory together");
+
+  const additions = Array.from({ length: 26 }, (_, index) => ({ id: randomUUID(), name: `Capacity room ${index + 4}` }));
+  await saveRooms(roomProperty.id, {}, additions);
+  assert.equal((await savedRooms()).length, 29);
+  const roomRace = await Promise.allSettled(Array.from({ length: 4 }, (_, index) =>
+    saveRooms(roomProperty.id, {}, [{ id: randomUUID(), name: `Final slot attempt ${index + 1}` }]),
+  ));
+  assert.equal(roomRace.filter((result) => result.status === "fulfilled").length, 1, "Only one concurrent save may consume the final room slot");
+  for (const result of roomRace.filter((result) => result.status === "rejected")) assert.match(result.reason.message, roomFailure);
+  assert.equal((await savedRooms()).length, 30);
+  await rejects(saveRooms(roomProperty.id, {}, [{ id: randomUUID(), name: "Room beyond capacity" }]), roomFailure);
+  assert.equal((await savedRooms()).length, 30);
+  completed.push("concurrent room additions serialize and cannot exceed thirty bookable rooms");
   console.log(JSON.stringify({ passed: completed.length, checks: completed, isolated_schema: true, production_records_touched: false }, null, 2));
 } catch (error) {
   console.error("Isolated database invariant check failed.", { name: error?.name, code: error?.code, completed });
