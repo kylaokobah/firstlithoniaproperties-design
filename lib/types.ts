@@ -44,6 +44,7 @@ export type Feed = {
   error: string | null;
   export_token: string;
   enabled: boolean;
+  archived_at?: string | null;
 };
 export type Issue = {
   id: string;

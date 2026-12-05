@@ -7,7 +7,7 @@ export async function GET(req:Request){try{
  const [properties,contacts,feeds,reservations]=await Promise.all([
   db.from('properties').select('*').eq('workspace_id',workspaceId).eq('rental_type','furnished').order('name'),
   db.from('contacts').select('*').eq('workspace_id',workspaceId).order('name'),
-  db.from('feeds').select('id,property_id,unit_id,channel,label,export_token,enabled,last_success_at,last_attempt_at,error').eq('workspace_id',workspaceId).order('label'),
+  db.from('feeds').select('id,property_id,unit_id,channel,label,export_token,enabled,last_success_at,last_attempt_at,error').eq('workspace_id',workspaceId).eq('archived_at',null).order('label'),
   allReservations(db,workspaceId),
  ]);
  if(properties.error?.code==='42703'||properties.error?.message.includes('rental_type'))throw new HttpError(503,'Run the All Properties database migration (002_portfolio.sql) to finish setup.');

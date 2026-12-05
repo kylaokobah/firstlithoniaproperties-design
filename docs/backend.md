@@ -50,13 +50,19 @@ New exports use `/api/calendar/<token>.ics` so the subscription URL ends in `.ic
 
 Production tokenized exports must be reachable by Airbnb/Vrbo without Vercel deployment authentication. Business APIs retain staff authentication independently.
 
+## Removing a calendar connection
+
+**Pause connection** stops imports and disables its export, while existing imported reservations continue to block availability. **Remove calendar** archives the connection and releases only that connection's imported internal blocks. Reservation IDs, original source information, labels, notes, and history remain stored; room calendars and unrelated reservations are unchanged. This does not cancel or change anything on Airbnb or Vrbo.
+
+The owner can restore a connection from **Archived calendars**. It returns paused, with its successful-import timestamp cleared. Resume it and run a fresh valid import before its source blocks can return. Removal shares the property's database lock with booking creation and feed imports, invalidates pending sync leases, and is safe to repeat.
+
 ## Availability behavior
 
 - Check-in is inclusive and checkout exclusive; same-day turnover is permitted.
 - Whole-home bookings block all rooms. Room bookings block that room and whole-home availability; sibling rooms remain available.
 - Direct bookings stop when any enabled calendar for the physical property has never imported, has an error, or last fetched more than 30 minutes ago. With no feeds, direct bookings are allowed. Owner blocks can close dates during feed failures, subject to collision checks.
 - Direct reservations and owner blocks use the property's transaction advisory lock so concurrent requests cannot both reserve overlapping inventory.
-- Imported events remain recorded even when they overlap another booking. Conflicts require channel-side resolution; imported reservations cannot be cancelled locally.
+- Imported events remain recorded even when they overlap another booking. Conflicts require channel-side resolution; imported reservations cannot be individually cancelled locally. Removing their connection releases its internal availability as described above.
 - Imports use exclusive 90-second leases, checked again at commit. Changing an import URL invalidates its lease and freshness. A stale worker cannot mark a replacement connection healthy.
 - Failed, incomplete, timed, recurring, or malformed feeds retain existing blocks. Missing events require two complete successful snapshots before release; explicit cancellations release immediately.
 - Exports use 256-bit bearer tokens and contain availability only. They exclude the destination feed while retaining sibling-listing blocks. Rotate and replace the URL on the platform to revoke an old token. Disabled connections return 404 and stop importing while existing reservations remain blocking.

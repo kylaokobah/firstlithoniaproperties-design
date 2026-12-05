@@ -615,6 +615,34 @@ export default function Workspace({
       setBusy(false);
     }
   }
+  async function removeCalendar(feed: Feed) {
+    if (mode === "demo") {
+      setState((current) => {
+        const imported = new Set(
+          current.reservations
+            .filter((reservation) => reservation.feed_id === feed.id)
+            .map((reservation) => reservation.id),
+        );
+        return {
+          ...current,
+          feeds: current.feeds.filter((item) => item.id !== feed.id),
+          reservations: current.reservations.map((reservation) =>
+            imported.has(reservation.id)
+              ? { ...reservation, status: "cancelled" as const }
+              : reservation,
+          ),
+          issues: current.issues.filter(
+            (issue) =>
+              !imported.has(issue.reservation_id) &&
+              !imported.has(issue.other_reservation_id),
+          ),
+        };
+      });
+      return;
+    }
+    await api(`/api/feeds/${feed.id}`, "DELETE");
+    await reload();
+  }
   function changeView(next: View) {
     setView(next);
     setSearch("");
@@ -1508,6 +1536,7 @@ export default function Workspace({
                         reload={reload}
                         notify={notify}
                         onEdit={() => setModal({ type: "feed", feed })}
+                        onRemove={() => removeCalendar(feed)}
                       />
                     ))
                   ) : (
@@ -1528,6 +1557,15 @@ export default function Workspace({
                         </Button>
                       </div>
                     </Empty>
+                  )}
+                  {mode === "live" && (
+                    <ArchivedCalendars
+                      state={state}
+                      api={api}
+                      reload={reload}
+                      notify={notify}
+                      revision={state.feeds.map((feed) => feed.id).join(",")}
+                    />
                   )}
                 </section>
                 <aside className="card connection-checklist">
@@ -2779,6 +2817,7 @@ function FeedCard({
   reload,
   notify,
   onEdit,
+  onRemove,
 }: {
   feed: Feed;
   state: State;
@@ -2786,9 +2825,12 @@ function FeedCard({
   reload: () => Promise<void>;
   notify: (s: string) => void;
   onEdit: () => void;
+  onRemove: () => Promise<void>;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const closeRemoval = useCallback(() => setRemoveOpen(false), []);
   const stale =
     !feed.last_success_at ||
     Date.now() - Date.parse(feed.last_success_at) > 30 * 60000;
@@ -2830,7 +2872,7 @@ function FeedCard({
           : "Refresh calendars to run the first import."}
       </p>
       {feed.error && <p className="form-error">{feed.error}</p>}
-      <div className="feed-controls">
+      <div className="feed-controls" style={{ flexWrap: "wrap", rowGap: 8 }}>
         <button className="text-button" onClick={onEdit}>
           Edit connection
         </button>
@@ -2857,6 +2899,16 @@ function FeedCard({
           }}
         >
           {feed.enabled ? "Pause connection" : "Resume connection"}
+        </button>
+        <button
+          className="text-button"
+          disabled={busy}
+          onClick={() => {
+            setError("");
+            setRemoveOpen(true);
+          }}
+        >
+          Remove calendar
         </button>
       </div>
       <div className="export-link">
@@ -2903,12 +2955,182 @@ function FeedCard({
       >
         Rotate private link
       </button>
-      {error && (
+      {error && !removeOpen && (
         <p role="alert" className="form-error">
           {error}
         </p>
       )}
+      {removeOpen && (
+        <ModalFrame
+          title="Remove calendar?"
+          description={feed.label}
+          onClose={closeRemoval}
+        >
+          <p>
+            This connection’s imported blocks will stop closing dates in CoHost.
+            Reservation history will be kept.
+          </p>
+          <p>
+            Removing this connection does not cancel bookings on{" "}
+            {channels[feed.channel]}.
+          </p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="modal-actions">
+            <Button onClick={closeRemoval} disabled={busy}>
+              Keep calendar
+            </Button>
+            <Button
+              kind="danger"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                try {
+                  await onRemove();
+                  setRemoveOpen(false);
+                  notify(
+                    "Calendar removed. Its imported blocks no longer close dates.",
+                  );
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? "Removing…" : "Remove calendar"}
+            </Button>
+          </div>
+        </ModalFrame>
+      )}
     </article>
+  );
+}
+
+type ArchivedFeed = Pick<
+  Feed,
+  "id" | "property_id" | "unit_id" | "channel" | "label"
+> & {
+  archived_at: string;
+};
+
+function ArchivedCalendars({
+  state,
+  api,
+  reload,
+  notify,
+  revision,
+}: {
+  state: State;
+  api: (path: string, method?: string, body?: unknown) => Promise<any>;
+  reload: () => Promise<void>;
+  notify: (message: string) => void;
+  revision: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [feeds, setFeeds] = useState<ArchivedFeed[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    void api("/api/feeds?archived=true")
+      .then((result: { feeds: ArchivedFeed[] }) => {
+        if (active) setFeeds(result.feeds);
+      })
+      .catch((e: Error) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, open, revision]);
+
+  return (
+    <details
+      style={{ marginTop: 24 }}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+        Archived calendars
+      </summary>
+      {open && (
+        <>
+          <p className="field-help">
+            Restored calendars stay paused. Resume and refresh the connection to
+            import current availability.
+          </p>
+          {loading && <p role="status">Loading archived calendars…</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          {!loading && !error && !feeds.length && <p>No archived calendars.</p>}
+          {feeds.map((feed) => (
+            <article className="feed-card" key={feed.id}>
+              <div className="feed-heading">
+                <span className={`platform-logo ${feed.channel}`}>
+                  {feed.channel === "airbnb" ? "a" : "V"}
+                </span>
+                <div>
+                  <strong>{feed.label}</strong>
+                  <small>
+                    {
+                      state.properties.find(
+                        (property) => property.id === feed.property_id,
+                      )?.name
+                    }
+                    {" · "}
+                    {state.units.find((unit) => unit.id === feed.unit_id)
+                      ?.name || "Whole home"}
+                  </small>
+                </div>
+                <span className="sync-status stale">Archived</span>
+              </div>
+              <button
+                className="text-button"
+                disabled={busy !== null}
+                aria-label={`Restore ${feed.label}`}
+                onClick={async () => {
+                  setBusy(feed.id);
+                  setError("");
+                  try {
+                    await api(`/api/feeds/${feed.id}`, "PATCH", {
+                      restore: true,
+                    });
+                    setFeeds((current) =>
+                      current.filter((item) => item.id !== feed.id),
+                    );
+                    await reload();
+                    notify(
+                      "Calendar restored paused. Resume and refresh to import current availability.",
+                    );
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                {busy === feed.id ? "Restoring…" : "Restore calendar"}
+              </button>
+            </article>
+          ))}
+        </>
+      )}
+    </details>
   );
 }
 function BuildingIllustration({ shared }: { shared: boolean }) {

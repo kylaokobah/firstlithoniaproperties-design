@@ -32,6 +32,7 @@ const rpcDefinitions = {
   fail_feed_sync: { p_feed: "uuid", p_lease: "uuid", p_error: "text" },
   configure_property: { p_workspace: "uuid", p_property: "uuid", p_updates: "jsonb" },
   create_calendar_feed: { p_workspace: "uuid", p_property: "uuid", p_unit: "uuid", p_channel: "text", p_label: "text", p_url: "text" },
+  archive_calendar_feed: { p_workspace: "uuid", p_feed: "uuid", p_restore: "boolean" },
   save_portfolio_property: { p_workspace: "uuid", p_id: "uuid", p_values: "jsonb" },
   complete_property_obligation: { p_workspace: "uuid", p_id: "uuid", p_completed: "date", p_create_next: "boolean", p_next_due: "date" },
   bind_inspector: { p_user: "uuid", p_email: "text" },

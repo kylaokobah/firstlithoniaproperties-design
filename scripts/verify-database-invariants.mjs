@@ -29,9 +29,8 @@ try {
   try {
     await client.query("BEGIN");
     const migrations = await loadMigrations(fileURLToPath(new URL("../database/migrations/", import.meta.url)));
-    // Permission/schedule migrations deliberately excluded: permission DDL targets
-    // the real public schema, while file reservation uses the earlier business tables.
-    for (const migration of migrations.filter((item) => Number(item.name.slice(0, 3)) <= 5 || item.name.startsWith("008_"))) {
+    // Exclude permission/schedule DDL, which targets global runtime configuration.
+    for (const migration of migrations.filter((item) => Number(item.name.slice(0, 3)) <= 5 || /^(008|009)_/.test(item.name))) {
       const isolatedSql = migration.sql
         .replace(/create extension if not exists pgcrypto;/gi, "")
         .replace(/\bpublic\./g, `${schema}.`)
@@ -89,6 +88,63 @@ try {
     assert.equal(rows[0].status, expected);
   }
   completed.push("leases reject stale workers and disappeared events require two successful snapshots");
+
+  const wholeFeed = await call("create_calendar_feed", [workspace, lawton, null, "airbnb", "Isolated whole-property calendar", "https://www.airbnb.com/calendar/ical/whole-test.ics"]);
+  const wholeEvents = [
+    { uid: "whole-event-1", start: "2030-06-01", end: "2030-06-03", cancelled: false },
+    { uid: "whole-event-2", start: "2030-06-10", end: "2030-06-12", cancelled: false },
+  ];
+  const importEvents = async (calendar, events) => {
+    const token = randomUUID();
+    assert.equal(await call("acquire_feed_sync", [calendar.id, token, calendar.url]), true);
+    return call("apply_feed_snapshot", [calendar.id, JSON.stringify(events), token]);
+  };
+  await importEvents(wholeFeed, wholeEvents);
+  await importEvents(feed, [{ uid: "room-event", start: "2030-06-15", end: "2030-06-17", cancelled: false }]);
+  await query(`UPDATE ${schema}.reservations SET guest_name='Preserved calendar label',notes='Preserved source notes' WHERE feed_id=$1`, [wholeFeed.id]);
+  const allRows = async () => (await query(`SELECT * FROM ${schema}.reservations WHERE workspace_id=$1 ORDER BY id`, [workspace])).rows;
+  const beforeArchive = await allRows();
+  await rejects(call("archive_calendar_feed", [randomUUID(), wholeFeed.id, false]), /CALENDAR_NOT_FOUND:/);
+  assert.deepEqual(await allRows(), beforeArchive, "A different workspace cannot alter a connection or its reservations");
+  const inFlightLease = randomUUID();
+  assert.equal(await call("acquire_feed_sync", [wholeFeed.id, inFlightLease, wholeFeed.url]), true);
+  const concurrentArchive = await Promise.allSettled([
+    call("apply_feed_snapshot", [wholeFeed.id, JSON.stringify(wholeEvents), inFlightLease]),
+    call("archive_calendar_feed", [workspace, wholeFeed.id, false]),
+  ]);
+  assert.equal(concurrentArchive[1].status, "fulfilled");
+  const archived = concurrentArchive[1].value;
+  assert.equal(archived.released_reservations, 2);
+  assert.equal(archived.enabled, false);
+  assert.ok(archived.archived_at);
+  const afterArchive = await allRows();
+  assert.deepEqual(afterArchive.filter((row) => row.feed_id !== wholeFeed.id), beforeArchive.filter((row) => row.feed_id !== wholeFeed.id), "Room, direct and owner records must stay unchanged");
+  const originalEvidence = beforeArchive.filter((row) => row.feed_id === wholeFeed.id).map(({ status, updated_at, ...row }) => row);
+  assert.deepEqual(afterArchive.filter((row) => row.feed_id === wholeFeed.id).map(({ status, updated_at, ...row }) => row), originalEvidence, "Removing availability must preserve source identity, guest labels and notes");
+  assert.ok(afterArchive.filter((row) => row.feed_id === wholeFeed.id).every((row) => row.status === "cancelled"));
+  const repeatedArchive = await call("archive_calendar_feed", [workspace, wholeFeed.id, false]);
+  assert.equal(repeatedArchive.archived_at, archived.archived_at);
+  assert.equal(repeatedArchive.released_reservations, 0);
+  assert.equal(await call("acquire_feed_sync", [wholeFeed.id, randomUUID(), wholeFeed.url]), false);
+  await rejects(call("apply_feed_snapshot", [wholeFeed.id, JSON.stringify(wholeEvents), inFlightLease]), /Feed not found|disabled|lease expired/);
+  const { rows: archivedFeeds } = await query(`SELECT sync_lease_token,sync_lease_until FROM ${schema}.feeds WHERE id=$1`, [wholeFeed.id]);
+  assert.equal(archivedFeeds[0].sync_lease_token, null);
+  assert.equal(archivedFeeds[0].sync_lease_until, null);
+  const reopenedRoomStay = await booking(room2, "2030-06-01", "2030-06-03");
+  assert.equal(reopenedRoomStay.status, "confirmed", "Removing the whole-property feed releases its room availability");
+  const restored = await call("archive_calendar_feed", [workspace, wholeFeed.id, true]);
+  assert.equal(restored.archived_at, null);
+  assert.equal(restored.enabled, false);
+  assert.ok((await allRows()).filter((row) => row.feed_id === wholeFeed.id).every((row) => row.status === "cancelled"), "Restore cannot silently revive removed blocks");
+  const { rows: restoredFeeds } = await query(`SELECT last_success_at,error FROM ${schema}.feeds WHERE id=$1`, [wholeFeed.id]);
+  assert.equal(restoredFeeds[0].last_success_at, null);
+  assert.equal(restoredFeeds[0].error, null);
+  await query(`UPDATE ${schema}.reservations SET status='cancelled' WHERE id=$1`, [reopenedRoomStay.id]);
+  await query(`UPDATE ${schema}.feeds SET enabled=true WHERE id=$1`, [wholeFeed.id]);
+  assert.equal((await call("archive_calendar_feed", [workspace, wholeFeed.id, true])).enabled, true, "A repeat restore cannot re-pause an already resumed connection");
+  await importEvents(wholeFeed, wholeEvents);
+  assert.ok((await allRows()).filter((row) => row.feed_id === wholeFeed.id).every((row) => row.status === "confirmed"), "Only a fresh resumed import may restore the source's current blocks");
+  completed.push("calendar removal is scoped, reversible and race-safe; preserves history and room calendars; restore waits for a fresh import");
 
   for (const [id, label] of [[inspector, "inspector"], [otherInspector, "other"], [unverified, "unverified"]])
     await query(`INSERT INTO ${schema}.inspector_members(workspace_id,email,name) VALUES($1,$2,$3)`, [workspace, `${label}@${domain}`, label]);
