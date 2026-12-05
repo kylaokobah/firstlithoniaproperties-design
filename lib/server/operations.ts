@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DatabaseClient } from "./postgres";
 import { day, HttpError, optionalUuid, text, uuid } from "./http";
 import { money } from "./portfolio";
 
@@ -245,7 +245,7 @@ export function cleaningValues(input: Input, existing?: Input) {
   };
 }
 export async function operationParents(
-  db: SupabaseClient,
+  db: DatabaseClient,
   workspaceId: string,
   value: {
     property_id: string;
@@ -312,7 +312,7 @@ export async function operationParents(
 }
 export type OperationTable = "laundry_loads" | "cleaning_visits";
 export async function operationRows(
-  db: SupabaseClient,
+  db: DatabaseClient,
   workspaceId: string,
   table: OperationTable,
 ) {
@@ -338,7 +338,7 @@ export async function operationRows(
   );
 }
 export async function operationRecord(
-  db: SupabaseClient,
+  db: DatabaseClient,
   workspaceId: string,
   table: OperationTable,
   id: string,
@@ -361,7 +361,7 @@ export function operationError(
   error: { message: string; code?: string } | null,
 ) {
   if (!error) return;
-  if (error.code === "PGRST116")
+  if (error.code === "ROW_COUNT")
     throw new HttpError(
       409,
       "This record changed while you were saving. Refresh the tracker and try again.",

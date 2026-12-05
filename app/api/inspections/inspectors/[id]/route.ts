@@ -1,4 +1,5 @@
 import { authorize } from "@/lib/server/db";
+import { revokeAccountAccess } from "@/lib/server/account-provisioning";
 import { body, failure, HttpError, json, text, uuid } from "@/lib/server/http";
 import { inspectionError, only } from "@/lib/server/inspection-values";
 export async function PATCH(
@@ -26,9 +27,11 @@ export async function PATCH(
       .update(values)
       .eq("id", id)
       .eq("workspace_id", workspaceId)
-      .select("id,name,email,active,created_at")
+      .select("id,name,email,active,user_id,created_at")
       .single();
     inspectionError(error);
+    if (data?.active === false && data.user_id)
+      await revokeAccountAccess(data.user_id);
     return json({ inspector: data });
   } catch (e) {
     return failure(e);

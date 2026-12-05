@@ -1,73 +1,33 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { authClient } from "@/lib/auth-client";
+import { setupToken } from "@/lib/account-setup";
 import { CheckCircle2, Home, LockKeyhole } from "lucide-react";
 import "./account-setup.css";
 
-const configured = Boolean(
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-);
 const expired =
-  "Open a valid invitation or password recovery link from your email, or sign in before setting a password.";
+  "Open a current account setup link provided privately by the property owner.";
 
 export default function AccountSetup() {
-  const [client] = useState<SupabaseClient | null>(() =>
-    configured
-      ? createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-          { auth: { detectSessionInUrl: true } },
-        )
-      : null,
+  const [token, setToken] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : setupToken(window.location.hash),
   );
   const [phase, setPhase] = useState<
     "checking" | "ready" | "unavailable" | "complete"
   >("checking");
-  const [email, setEmail] = useState(""),
-    [error, setError] = useState(""),
+  const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    let active = true;
-    if (!client) {
-      setPhase("unavailable");
-      setError("Live account setup is not configured yet.");
-      window.history.replaceState(null, "", "/account/setup");
-      return;
-    }
-    // getUser waits for SDK URL/session initialization and verifies the session with Auth.
-    void client.auth
-      .getUser()
-      .then(({ data, error: authError }) => {
-        if (!active) return;
-        if (authError || !data.user?.email || !data.user.email_confirmed_at) {
-          setError(expired);
-          setPhase("unavailable");
-          return;
-        }
-        setEmail(data.user.email);
-        setPhase("ready");
-      })
-      .catch(() => {
-        if (active) {
-          setError(
-            "Your account could not be verified. Try opening the setup link again.",
-          );
-          setPhase("unavailable");
-        }
-      })
-      .finally(() => {
-        // Never retain authentication tokens or callback parameters in the visible URL.
-        if (active) window.history.replaceState(null, "", "/account/setup");
-      });
-    return () => {
-      active = false;
-    };
-  }, [client]);
+    const value = token;
+    // Fragments never reach the server; remove the token from browser history too.
+    window.history.replaceState(null, "", "/account/setup");
+    setPhase(value ? "ready" : "unavailable");
+    if (!value) setError(expired);
+  }, []);
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!client || phase !== "ready" || busy) return;
+    if (!token || phase !== "ready" || busy) return;
     const form = event.currentTarget,
       values = new FormData(form),
       password = String(values.get("password") || ""),
@@ -83,25 +43,17 @@ export default function AccountSetup() {
     }
     setBusy(true);
     try {
-      const { data, error: authError } = await client.auth.getUser();
-      if (
-        authError ||
-        !data.user?.email ||
-        !data.user.email_confirmed_at ||
-        data.user.email !== email
-      ) {
-        setPhase("unavailable");
-        throw new Error(expired);
-      }
-      const { error: updateError } = await client.auth.updateUser({ password });
+      const { error: updateError } = await authClient.resetPassword({
+        token,
+        newPassword: password,
+      });
       if (updateError)
         throw new Error(
-          "Your password could not be saved. Choose a different password or request a new setup link.",
+          "This link may have expired or already been used. Request a new setup link from the owner, or check the password requirements.",
         );
       form.reset();
-      // Local scope clears this browser's session before the revocation request.
-      await client.auth.signOut({ scope: "local" });
-      setEmail("");
+      setToken(null);
+      await authClient.signOut();
       setPhase("complete");
     } catch (e) {
       setError(
@@ -133,12 +85,11 @@ export default function AccountSetup() {
             : "Set your password."}
         </h1>
         {phase === "checking" ? (
-          <p role="status">Checking your account…</p>
+          <p role="status">Checking your setup link…</p>
         ) : phase === "complete" ? (
           <>
             <p role="status">
-              You have been signed out of this browser. Sign in with your email
-              and new password.
+              Sign in with your approved email and new password.
             </p>
             <a className="button primary account-return" href="/">
               Return to sign in
@@ -148,7 +99,7 @@ export default function AccountSetup() {
           <>
             <p>
               {phase === "ready"
-                ? `Choose a password for ${email}.`
+                ? "Choose a password for your approved account."
                 : "Use the account setup link provided by your property manager."}
             </p>
             {phase === "ready" && (
@@ -160,6 +111,7 @@ export default function AccountSetup() {
                     type="password"
                     autoComplete="new-password"
                     minLength={12}
+                    maxLength={128}
                     required
                     disabled={busy}
                   />
@@ -171,6 +123,7 @@ export default function AccountSetup() {
                     type="password"
                     autoComplete="new-password"
                     minLength={12}
+                    maxLength={128}
                     required
                     disabled={busy}
                   />

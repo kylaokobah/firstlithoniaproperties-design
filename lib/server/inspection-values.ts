@@ -6,7 +6,6 @@ import type {
 } from "@/lib/inspection-types";
 type Input = Record<string, unknown>;
 export const MAX_INSPECTION_FILE_SIZE = 10 * 1024 * 1024;
-export const INSPECTION_BUCKET = "inspection-checklists";
 export function only(input: Input, fields: string[]) {
   if (Object.keys(input).some((k) => !fields.includes(k)))
     throw new HttpError(400, "This form contains an unsupported field");
@@ -219,7 +218,7 @@ export function inspectionError(
 ) {
   if (!error) return;
   if (
-    error.code === "PGRST116" ||
+    error.code === "ROW_COUNT" ||
     error.message.includes("INSPECTION_CONFLICT:")
   )
     throw new HttpError(

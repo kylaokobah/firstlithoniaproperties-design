@@ -1,0 +1,15 @@
+# Calendar refresh schedule
+
+`vercel.json` declares the static Vercel Schedule `calendar-sync` every 15 minutes, in UTC, with a 15-minute jitter window. This fits the current Hobby limits and uses up to 2,976 automatic runs in a 31-day month. Other schedules and manual runs share the team's monthly limit. Schedules is currently a Vercel beta; confirm its limits before changing the cadence.
+
+The target is the standalone `api/calendar-sync.ts` Function, built as `api/calendar-sync`. Its `schedule/v1beta` trigger makes it private, without a public URL. It uses `@vercel/schedules` to validate dispatch metadata before touching the database. It accepts only the expected static schedule and runs calendar work only in the production environment. Preview schedules start inactive, and the production guard also prevents an accidentally enabled Preview from refreshing shared production calendars.
+
+Apply database migration `007_calendar_schedule.sql` and `database/runtime-grants.sql` before deploying. Each scheduled execution first inserts a unique receipt in `calendar_sync_runs`. Duplicate deliveries cannot advance the missing-event reconciliation twice. A failed or interrupted execution stays claimed; the next regularly scheduled execution attempts imports again. Per-feed synchronization leases still protect overlapping scheduled, manual, and external refreshes. Failures retain existing booking blocks and appear in the schedule's execution history.
+
+Hobby jitter means a run may start up to 15 minutes after its nominal quarter-hour. Delivery delays and feed errors can make a calendar older still. The existing 30-minute stale-calendar check remains: direct reservations are blocked until every enabled feed for that property is current and healthy. The owner can use Refresh calendars for an immediate import. An iCal connection cannot guarantee instant channel updates or eliminate every cross-channel double-booking race.
+
+The secret-protected `GET /api/cron/sync` remains available for an external scheduler or manual operational checks. It requires `Authorization: Bearer <CRON_SECRET>` with a configured secret of at least 32 characters; put the secret in the header, never the URL. It shares the scheduled import logic. No legacy `crons` entry is deployed, and the private Vercel Function does not use `CRON_SECRET`.
+
+After deployment, verify that `calendar-sync` appears active in the production Schedules dashboard, its target resolves to the private Function, and a manual run completes. Confirm that the private Function has no public route, the external endpoint rejects requests without its secret, and real connected feeds receive fresh timestamps. A successful Next.js build alone does not verify schedule delivery or Airbnb/Vrbo feeds.
+
+References: [Schedules configuration](https://vercel.com/docs/schedules/configuration), [handling runs](https://vercel.com/docs/schedules/handle-runs), [Hobby limits](https://vercel.com/docs/schedules/limits), and [timing, duplicates, and retries](https://vercel.com/docs/schedules/concepts).

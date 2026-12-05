@@ -1,4 +1,5 @@
 import { authorize } from "@/lib/server/db";
+import { accountSetupLink } from "@/lib/server/account-provisioning";
 import { body, failure, HttpError, json } from "@/lib/server/http";
 import {
   inspectionError,
@@ -30,7 +31,33 @@ export async function POST(req: Request) {
       .select("id,name,email,active,created_at")
       .single();
     inspectionError(error);
-    return json({ inspector: data }, 201);
+    if (!data) throw new HttpError(500, "The inspector could not be approved.");
+    const setup = await accountSetupLink({
+      email: data.email,
+      name: data.name,
+      memberId: data.id,
+      workspaceId,
+    });
+    const { data: bound, error: bindError } = await db.rpc("bind_inspector", {
+      p_user: setup.userId,
+      p_email: setup.email,
+    });
+    if (bindError || !bound || bound.id !== data.id)
+      throw new HttpError(
+        409,
+        "The inspector was approved. Create a new setup link from the inspector list to finish account setup.",
+      );
+    return json(
+      {
+        inspector: data,
+        setupLink: {
+          email: setup.email,
+          url: setup.url,
+          expiresIn: setup.expiresIn,
+        },
+      },
+      201,
+    );
   } catch (e) {
     return failure(e);
   }

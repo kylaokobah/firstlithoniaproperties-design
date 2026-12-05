@@ -1,5 +1,7 @@
 "use client";
 
+import { checklistDownloadUrl } from "@/lib/inspection-download";
+
 import {
   useCallback,
   useEffect,
@@ -16,6 +18,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
+  Copy,
   Clock3,
   Eye,
   FileCheck2,
@@ -197,7 +200,10 @@ export default function InspectionsDashboard({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [filter, setFilter] = useState("active"),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(""),
+    [setupLink, setSetupLink] = useState<{ email: string; url: string } | null>(
+      null,
+    );
   const close = useCallback(() => {
     setDialog(null);
     setError("");
@@ -314,12 +320,26 @@ export default function InspectionsDashboard({
           ],
         });
       } else {
-        await api("/api/inspections/inspectors", "POST", value);
+        const result = await api("/api/inspections/inspectors", "POST", value);
         await reload();
+        setDialog(null);
+        if (result.setupLink) setSetupLink(result.setupLink);
       }
       setNotice(
-        "Inspector email approved. Their account must be provisioned before live sign-in.",
+        mode === "demo"
+          ? "Inspector approved in this browser’s sample workspace."
+          : "Inspector approved. Share the private setup link to finish their login.",
       );
+    });
+  }
+  async function createSetupLink(inspector: Inspector) {
+    await action(async () => {
+      const result = await api(
+        `/api/inspections/inspectors/${inspector.id}/setup-link`,
+        "POST",
+        {},
+      );
+      setSetupLink(result.setupLink);
     });
   }
   function saveSchedule(e: FormEvent<HTMLFormElement>) {
@@ -484,9 +504,16 @@ export default function InspectionsDashboard({
         const value = await api(
           `/api/inspections/${file.inspection_id}/files/${file.id}`,
         );
-        if (typeof value.url !== "string" || !value.url.startsWith("https://"))
-          throw new Error("The private download could not be opened.");
-        window.open(value.url, "_blank", "noopener,noreferrer");
+        window.open(
+          checklistDownloadUrl(
+            value.url,
+            file.inspection_id,
+            file.id,
+            window.location.origin,
+          ),
+          "_blank",
+          "noopener,noreferrer",
+        );
         return;
       }
       const blob = await demoBlob(file.id);
@@ -812,9 +839,9 @@ export default function InspectionsDashboard({
             <ShieldCheck size={20} />
           </div>
           <div className="ins-access-note">
-            Approve their email here, then provision that person’s account in
-            Supabase Auth. This action does not send an invitation or create a
-            password.
+            Approve the person’s email, then share their private setup link.
+            They choose their own password and see only assigned checklists.
+            Setup links expire after one hour. No email is sent automatically.
           </div>
           {data.inspectors.length ? (
             data.inspectors.map((i) => (
@@ -829,9 +856,22 @@ export default function InspectionsDashboard({
                     {i.active ? "Access approved" : "Access disabled"}
                   </small>
                 </div>
-                <Button disabled={busy} onClick={() => void toggleInspector(i)}>
-                  {i.active ? "Disable access" : "Enable access"}
-                </Button>
+                <div className="ins-row-actions">
+                  {mode === "live" && i.active && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => void createSetupLink(i)}
+                    >
+                      Create setup link
+                    </Button>
+                  )}
+                  <Button
+                    disabled={busy}
+                    onClick={() => void toggleInspector(i)}
+                  >
+                    {i.active ? "Disable access" : "Enable access"}
+                  </Button>
+                </div>
               </article>
             ))
           ) : (
@@ -862,8 +902,9 @@ export default function InspectionsDashboard({
               <input name="email" type="email" required maxLength={200} />
             </label>
             <p className="field-help">
-              A live Auth account must use this same verified email. No email is
-              sent by this form.
+              You are approving this person’s identity and access. Share the
+              private setup link directly with them. No email is sent by this
+              form.
             </p>
             {error && (
               <div className="form-error" role="alert">
@@ -877,6 +918,46 @@ export default function InspectionsDashboard({
               </Button>
             </div>
           </form>
+        </DialogFrame>
+      )}
+      {setupLink && (
+        <DialogFrame
+          title="Share the private setup link"
+          description={`Account: ${setupLink.email}`}
+          onClose={() => setSetupLink(null)}
+        >
+          <div className="stack-form">
+            <p className="field-help">
+              Anyone with this one-time link can set this account’s password.
+              Share it privately with the approved inspector. It expires in one
+              hour and replaces earlier setup links.
+            </p>
+            <label>
+              Private setup link
+              <input
+                aria-label="Private setup link"
+                value={setupLink.url}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <div className="modal-actions">
+              <Button onClick={() => setSetupLink(null)}>Done</Button>
+              <Button
+                primary
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(setupLink.url)
+                    .then(() => setNotice("Private setup link copied."))
+                    .catch(() =>
+                      setNotice("Select the link and copy it manually."),
+                    );
+                }}
+              >
+                <Copy size={16} /> Copy link
+              </Button>
+            </div>
+          </div>
         </DialogFrame>
       )}
       {dialog?.kind === "schedule" && (

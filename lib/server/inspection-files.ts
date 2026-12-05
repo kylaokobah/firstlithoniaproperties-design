@@ -1,13 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { HttpError } from "./http";
 import { inspectionFor, type InspectionPrincipal } from "./inspections";
-import {
-  INSPECTION_BUCKET,
-  MAX_INSPECTION_FILE_SIZE,
-  inspectionError,
-  uploadValues,
-  verifyInspectionBytes,
-} from "./inspection-values";
+import { inspectionBlob } from "./inspection-blob";
+import { inspectionError, uploadValues } from "./inspection-values";
 
 const metadata =
   "id,inspection_id,name,mime_type,size,status,created_at,uploaded_at";
@@ -31,7 +26,24 @@ async function fileFor(
     .eq("inspection_id", inspectionId)
     .maybeSingle();
   if (error || !data) throw new HttpError(404, "Checklist file not found");
-  return data;
+  if (
+    typeof data.object_path !== "string" ||
+    typeof data.name !== "string" ||
+    typeof data.mime_type !== "string" ||
+    typeof data.size !== "number" ||
+    typeof data.status !== "string" ||
+    typeof data.uploaded_by !== "string"
+  )
+    throw new HttpError(503, "The checklist file details could not be loaded.");
+  return {
+    ...data,
+    object_path: data.object_path,
+    name: data.name,
+    mime_type: data.mime_type,
+    size: data.size,
+    status: data.status,
+    uploaded_by: data.uploaded_by,
+  };
 }
 export async function uploadInspectionFile(
   p: InspectionPrincipal,
@@ -41,41 +53,27 @@ export async function uploadInspectionFile(
   requireInspector(p);
   await inspectionFor(p, inspectionId, true);
   const values = uploadValues(input);
-  const { count, error: countError } = await p.db
-    .from("inspection_files")
-    .select("id", { count: "exact", head: true })
-    .eq("inspection_id", inspectionId);
-  if (countError)
-    throw new HttpError(503, "Checklist storage could not be checked");
-  if ((count || 0) >= 100)
-    throw new HttpError(
-      409,
-      "This inspection has reached its checklist upload limit. Ask the owner to schedule a new inspection.",
-    );
-  const id = randomUUID(),
-    extension =
-      values.mime_type === "application/pdf"
-        ? "pdf"
-        : values.mime_type === "image/jpeg"
-          ? "jpg"
-          : values.mime_type === "image/png"
-            ? "png"
-            : "webp";
-  const path = `${p.workspaceId}/${inspectionId}/${id}.${extension}`;
-  const { error } = await p.db
-    .from("inspection_files")
-    .insert({
-      id,
-      inspection_id: inspectionId,
-      ...values,
-      object_path: path,
-      uploaded_by: p.userId,
-    });
+  const id = randomUUID();
+  const { data: reserved, error } = await p.db.rpc("reserve_inspection_file", {
+    p_inspection: inspectionId,
+    p_actor: p.userId,
+    p_file: id,
+    p_name: values.name,
+    p_mime: values.mime_type,
+    p_size: values.size,
+  });
   inspectionError(error);
-  const { data, error: signError } = await p.db.storage
-    .from(INSPECTION_BUCKET)
-    .createSignedUploadUrl(path, { upsert: false });
-  if (signError || !data?.signedUrl) {
+  if (!reserved || typeof reserved.object_path !== "string")
+    throw new HttpError(503, "Checklist storage could not reserve an upload.");
+  const path = reserved.object_path;
+  let uploadUrl: string;
+  try {
+    uploadUrl = await inspectionBlob.uploadUrl(
+      path,
+      values.mime_type,
+      values.size,
+    );
+  } catch {
     await p.db
       .from("inspection_files")
       .delete()
@@ -83,14 +81,14 @@ export async function uploadInspectionFile(
       .eq("status", "pending");
     throw new HttpError(
       503,
-      "Private checklist storage is not ready. Check inspection migration 004 and the Storage bucket.",
+      "Private checklist storage is not ready. Check the Vercel Blob connection.",
     );
   }
   return {
     file_id: id,
-    upload_url: data.signedUrl,
+    upload_url: uploadUrl,
     method: "PUT",
-    headers: { "Content-Type": values.mime_type, "x-upsert": "false" },
+    headers: { "Content-Type": values.mime_type },
   };
 }
 export async function completeInspectionFile(
@@ -104,28 +102,7 @@ export async function completeInspectionFile(
     throw new HttpError(403, "Complete only a checklist file you uploaded.");
   if (file.status !== "uploaded") {
     await inspectionFor(p, inspectionId, true);
-    const { data, error } = await p.db.storage
-      .from(INSPECTION_BUCKET)
-      .download(file.object_path);
-    if (error || !data)
-      throw new HttpError(
-        400,
-        "Upload the checklist file before completing it.",
-      );
-    if (
-      data.size !== file.size ||
-      data.size > MAX_INSPECTION_FILE_SIZE ||
-      data.type.split(";")[0].toLowerCase() !== file.mime_type
-    )
-      throw new HttpError(
-        400,
-        "The stored checklist does not match the selected file type and size. Upload a new matching file.",
-      );
-    verifyInspectionBytes(
-      new Uint8Array(await data.arrayBuffer()),
-      file.mime_type,
-      file.size,
-    );
+    await inspectionBlob.verify(file);
   }
   // The transaction rechecks assignment, active membership and writable job state.
   const { data, error } = await p.db.rpc("finalize_inspection_file", {
@@ -159,13 +136,18 @@ export async function downloadInspectionFile(
   const file = await fileFor(p, inspectionId, fileId);
   if (file.status !== "uploaded")
     throw new HttpError(404, "Completed checklist file not found");
-  const { data, error } = await p.db.storage
-    .from(INSPECTION_BUCKET)
-    .createSignedUrl(file.object_path, 60, { download: file.name });
-  if (error || !data?.signedUrl)
-    throw new HttpError(
-      503,
-      "The private checklist download could not be prepared",
-    );
-  return { url: data.signedUrl };
+  return {
+    url: `/api/inspections/${inspectionId}/files/${fileId}/download`,
+  };
+}
+
+export async function streamInspectionFile(
+  p: InspectionPrincipal,
+  inspectionId: string,
+  fileId: string,
+) {
+  const file = await fileFor(p, inspectionId, fileId);
+  if (file.status !== "uploaded")
+    throw new HttpError(404, "Completed checklist file not found");
+  return inspectionBlob.download(file);
 }

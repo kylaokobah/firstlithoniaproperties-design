@@ -42,6 +42,7 @@ import {
 } from "@/lib/inspections";
 import { date, iso } from "@/lib/dates";
 import { timeLabel } from "@/lib/operations";
+import { checklistDownloadUrl } from "@/lib/inspection-download";
 
 type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
 type Props = {
@@ -360,9 +361,16 @@ export default function InspectorWorkspace({
         const value = await api(
           `/api/inspections/${file.inspection_id}/files/${file.id}`,
         );
-        if (typeof value.url !== "string" || !value.url.startsWith("https://"))
-          throw new Error("The private download could not be opened.");
-        window.open(value.url, "_blank", "noopener,noreferrer");
+        window.open(
+          checklistDownloadUrl(
+            value.url,
+            file.inspection_id,
+            file.id,
+            window.location.origin,
+          ),
+          "_blank",
+          "noopener,noreferrer",
+        );
         return;
       }
       const blob = await readDemoBlob(file.id);

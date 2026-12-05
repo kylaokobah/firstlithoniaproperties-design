@@ -8,7 +8,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { authClient } from "@/lib/auth-client";
+import { calendarExportPath } from "@/lib/calendar-export";
 import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
@@ -141,10 +142,7 @@ const blank: State = {
   feeds: [],
   issues: [],
 };
-const configured = Boolean(
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-);
+
 function Badge({ channel }: { channel: Channel }) {
   return (
     <span className={`channel ${channel}`}>
@@ -273,21 +271,15 @@ function ModalFrame({
   );
 }
 
-export default function Workspace() {
-  const [setupFragment] = useState(() => {
-    if (typeof window === "undefined") return null;
-    const fragment = window.location.hash;
-    const kind = new URLSearchParams(fragment.slice(1)).get("type");
-    return kind === "invite" || kind === "recovery" ? fragment : null;
-  });
-  const [client] = useState<SupabaseClient | null>(() =>
-    configured && !setupFragment
-      ? createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        )
-      : null,
-  );
+export default function Workspace({
+  liveConfigured = false,
+}: {
+  liveConfigured?: boolean;
+}) {
+  const configured = liveConfigured;
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const accountId = session?.user.id;
+  const accessGeneration = useRef(0);
   const [mode, setMode] = useState<"loading" | "login" | "demo" | "live">(
     "loading",
   );
@@ -318,43 +310,46 @@ export default function Workspace() {
   const notify = (message: string) => setToast(message);
   const api = useCallback(
     async (path: string, method = "GET", body?: unknown) => {
-      if (!client)
-        throw new Error("Connect Supabase to use the live workspace.");
-      const { data } = await client.auth.getSession();
-      if (!data.session)
-        throw new Error("Your session has expired. Sign in again.");
+      if (!configured)
+        throw new Error(
+          "Complete Vercel account setup to use the live workspace.",
+        );
       const response = await fetch(path, {
         method,
-        headers: {
-          Authorization: `Bearer ${data.session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error || "The request could not be completed.");
       return result;
     },
-    [client],
+    [configured],
   );
   const reload = useCallback(async () => {
     const result = await api("/api/state");
     setState(result);
   }, [api]);
-  const resolveAccess = useCallback(async () => {
-    const access = await loadWorkspaceAccess(api);
-    if (access.role === "owner") {
-      setState(access.state!);
-      setRole("owner");
-    } else if (access.role === "inspector") {
-      setState(blank);
-      setRole("inspector");
-    } else
-      throw new Error("This account does not have approved workspace access.");
-    setEmail(access.email || "");
-    setRoleName(access.name || "");
-  }, [api]);
+  const resolveAccess = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      const access = await loadWorkspaceAccess(api);
+      if (!isCurrent()) return;
+      if (access.role === "owner") {
+        setState(access.state!);
+        setRole("owner");
+      } else if (access.role === "inspector") {
+        setState(blank);
+        setRole("inspector");
+      } else
+        throw new Error(
+          "This account does not have approved workspace access.",
+        );
+      setEmail(access.email || "");
+      setRoleName(access.name || "");
+    },
+    [api],
+  );
   const syncFurnishedProperties = useCallback(async () => {
     if (mode === "live") {
       await reload();
@@ -374,43 +369,32 @@ export default function Workspace() {
   }, [mode, reload]);
   useEffect(() => {
     let active = true;
-    if (setupFragment) {
-      window.location.replace(`/account/setup${setupFragment}`);
-      return;
-    }
-    if (!client) {
+    const generation = ++accessGeneration.current;
+    const isCurrent = () => active && generation === accessGeneration.current;
+    if (!configured) {
       setMode("login");
       return;
     }
-    client.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      if (data.session) {
-        try {
-          await resolveAccess();
-          setEmail(data.session.user.email || "");
-          setMode("live");
-        } catch (e) {
-          setError((e as Error).message);
+    if (sessionPending) return;
+    if (!accountId) {
+      setMode((current) => (current === "demo" ? "demo" : "login"));
+      setRole("owner");
+      return;
+    }
+    void resolveAccess(isCurrent)
+      .then(() => {
+        if (isCurrent()) setMode("live");
+      })
+      .catch((e: Error) => {
+        if (isCurrent()) {
+          setError(e.message);
           setMode("login");
         }
-      } else setMode("login");
-    });
-    const { data } = client.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY" && active) {
-        window.location.replace("/account/setup");
-        return;
-      }
-      if (event === "SIGNED_OUT" && active) {
-        setMode("login");
-        setState(blank);
-        setRole("owner");
-      }
-    });
+      });
     return () => {
       active = false;
-      data.subscription.unsubscribe();
     };
-  }, [client, resolveAccess, setupFragment]);
+  }, [configured, accountId, sessionPending, resolveAccess]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(""), 4500);
@@ -446,30 +430,37 @@ export default function Workspace() {
   }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!client) return;
+    if (!configured || busy) return;
+    const generation = ++accessGeneration.current;
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
-    const result = await client.auth.signInWithPassword({
+    const result = await authClient.signIn.email({
       email: String(data.get("email")),
       password: String(data.get("password")),
     });
     if (result.error) {
-      setError(result.error.message);
+      setError(
+        "Sign-in failed. Check your email and password or ask the owner for a setup link.",
+      );
       setBusy(false);
       return;
     }
     try {
-      await resolveAccess();
-      setEmail(String(data.get("email")));
-      setMode("live");
+      await resolveAccess(() => generation === accessGeneration.current);
+      if (generation === accessGeneration.current) {
+        setEmail(String(data.get("email")));
+        setMode("live");
+      }
     } catch (e) {
-      setError((e as Error).message);
+      if (generation === accessGeneration.current)
+        setError((e as Error).message);
     }
     setBusy(false);
   }
   async function signOut() {
-    if (mode === "live" && client) await client.auth.signOut();
+    accessGeneration.current++;
+    if (mode === "live") await authClient.signOut();
     setMode("login");
     setState(blank);
     setRole("owner");
@@ -719,8 +710,8 @@ export default function Workspace() {
               <div className="setup-note">
                 <Settings size={17} />
                 <span>
-                  Live sign-in will be available once Supabase is connected and
-                  the owner account is configured.
+                  Live sign-in will be available once the Vercel database and
+                  owner account are configured.
                 </span>
               </div>
             )}
@@ -1663,7 +1654,7 @@ export default function Workspace() {
                   </div>
                   <span className="settings-value">
                     <LockKeyhole size={14} />
-                    {mode === "demo" ? "Demo" : "Supabase Auth"}
+                    {mode === "demo" ? "Demo" : "Private accounts"}
                   </span>
                 </div>
               </section>
@@ -1692,8 +1683,9 @@ export default function Workspace() {
                     <div className="settings-separator" />
                     <h3>Ready for your real properties?</h3>
                     <p>
-                      The live workspace uses Supabase for login and data, with
-                      the app hosted on Vercel.
+                      The live workspace stores accounts and shared records in
+                      its Vercel-connected database, with the app hosted on
+                      Vercel.
                     </p>
                     <Button kind="primary" onClick={signOut}>
                       Go to sign in
@@ -2803,7 +2795,7 @@ function FeedCard({
   const url =
     typeof window === "undefined"
       ? ""
-      : `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/api/calendar/${feed.export_token}`;
+      : `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}${calendarExportPath(feed.export_token)}`;
   return (
     <article className="feed-card">
       <div className="feed-heading">

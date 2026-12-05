@@ -1,43 +1,34 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getAuth } from "@/lib/auth";
+import { adminData, type DatabaseClient } from "./postgres";
+import { assertMutationOrigin } from "./auth-policy";
 import { HttpError } from "./http";
 import { ownerReference } from "./source-seed";
-export function admin(): SupabaseClient {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-    key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key)
-    throw new HttpError(
-      503,
-      "Live storage is not configured yet. Connect Supabase and complete the setup guide.",
-    );
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+export function admin(): DatabaseClient {
+  return adminData();
 }
 export async function authenticate(req: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-    key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key)
+  assertMutationOrigin(req);
+  if (!process.env.COHOST_DATABASE_URL || !process.env.BETTER_AUTH_SECRET)
     throw new HttpError(
       503,
-      "Live login is not configured yet. Connect Supabase and complete the setup guide.",
+      "Live login is not configured yet. Complete the Vercel account setup.",
     );
-  const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-  if (!token) throw new HttpError(401, "Sign in to continue");
-  const userClient = createClient(url, key, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
+  const session = await getAuth().api.getSession({
+    headers: req.headers,
+    query: { disableCookieCache: true },
   });
-  const { data, error } = await userClient.auth.getUser(token);
-  if (error || !data.user)
+  if (!session?.user)
     throw new HttpError(401, "Your session expired. Sign in again.");
-  if (!data.user.email || !data.user.email_confirmed_at)
-    throw new HttpError(403, "Confirm your account email before signing in.");
+  if (!session.user.email || !session.user.emailVerified)
+    throw new HttpError(
+      403,
+      "Ask the owner to approve your account before signing in.",
+    );
   return {
     db: admin(),
-    userClient,
-    userId: data.user.id,
-    email: data.user.email.toLowerCase(),
-    user: data.user,
+    userId: session.user.id,
+    email: session.user.email.toLowerCase(),
+    user: session.user,
   };
 }
 export type Authenticated = Awaited<ReturnType<typeof authenticate>>;
@@ -122,7 +113,7 @@ export async function authorizeOwner(identity: Authenticated) {
   return { db, workspaceId: workspace.id as string, userId };
 }
 export async function propertyFor(
-  db: SupabaseClient,
+  db: DatabaseClient,
   workspaceId: string,
   id: string,
 ) {
@@ -136,7 +127,7 @@ export async function propertyFor(
   return data;
 }
 export async function verifyUnit(
-  db: SupabaseClient,
+  db: DatabaseClient,
   property: { id: string; shared: boolean; rental_type?: string },
   unitId: string | null,
 ) {
@@ -160,7 +151,7 @@ export async function verifyUnit(
   if (!data)
     throw new HttpError(400, "Select a room belonging to this property");
 }
-export async function allReservations(db: SupabaseClient, workspaceId: string) {
+export async function allReservations(db: DatabaseClient, workspaceId: string) {
   const rows = [];
   for (let offset = 0; offset < 20000; offset += 1000) {
     const { data, error } = await db

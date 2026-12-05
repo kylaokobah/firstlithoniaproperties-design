@@ -1,39 +1,42 @@
 # GitHub and Vercel
 
-GitHub stores the source and its history. Vercel builds and hosts the app from that repository. Supabase stores live property records, private checklist files, and owner/inspector logins.
+GitHub stores source and history at [kylaokobah/firstlithoniaproperties-design](https://github.com/kylaokobah/firstlithoniaproperties-design). Vercel builds and hosts the app. Neon PostgreSQL connected through Vercel stores records and Better Auth accounts; private Vercel Blob stores checklist files. Better Auth runs within the app, with no separate authentication dashboard.
 
-## Store the source
+## Source layout
 
-Put this app directory at the root of the intended GitHub repository, with `package.json`, `app/`, and `supabase/` directly inside it. Repository source contains no real vendor directory or private property addresses. Configure any owner reference import separately as a server-only environment value.
+Keep `package.json`, `app/`, `api/`, `database/`, and `vercel.json` at the repository root. Commit the lockfile, current migrations, scripts, documentation, and `.env.example`. The `.gitignore` excludes real environment files, `.vercel/`, dependencies, build output, and TypeScript caches.
 
-Commit the source, `package-lock.json`, `.env.example`, and `vercel.json`. The included `.gitignore` excludes `.env` files containing real values, `.vercel/`, `node_modules/`, `.next/`, and TypeScript build caches. Do not upload the original onboarding workbook or calendar subscription URLs to the repository.
+Keep original onboarding documents, real addresses/vendor directories, calendar subscription URLs, credentials, setup links, and private environment values out of Git. Owner-reference data is a separate server-only secret. `supabase/migrations` is historical; current setup uses `database/migrations`.
 
-## Connect Vercel
+## Project setup
 
-1. In Vercel, create a new project and import the GitHub repository. Give the Vercel GitHub integration access to this repository if it is not listed.
-2. Select **Next.js**. If the app is at the repository root, leave Root Directory at its default. Use the `build` script already in `package.json` and Node.js 22 or later.
-3. Configure the variables below in Vercel before building the live workspace. Keep the Supabase secret key and cron secret as server secrets. Put actual values in Vercel, never in committed files. Existing variable names accept Supabase's current key formats.
+1. Import the repository into its own Vercel project. Select Next.js, repository root, the existing `build` script, and a supported Node.js version of at least 22. Git integration can build later pushes automatically.
+2. Connect Neon PostgreSQL through Vercel Marketplace and a **private** Blob store. Use the database administrator only for [migrations](database-migrations.md) and restricted runtime-role setup. Do not use its URL as the deployed runtime credential.
+3. Configure the variables below. Scope production credentials to **Production**; previews use demo or independent test resources. Actual values belong in Vercel and ignored private local files.
 
-| Variable                        | Purpose                                                               |
-| ------------------------------- | --------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Supabase project URL                                                  |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser publishable key (`sb_publishable_...`), or legacy anon key    |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Server-only secret key (`sb_secret_...`), or legacy service_role key  |
-| `COHOST_OWNER_EMAIL`            | Exact email allowed into the live workspace                           |
-| `NEXT_PUBLIC_APP_URL`           | Production HTTPS origin used for calendar export links                |
-| `CRON_SECRET`                   | Random server secret of at least 32 characters for scheduled imports  |
-| `COHOST_OWNER_REFERENCE_JSON`   | Optional server-only private property/contact import, never committed |
+| Variable | Purpose |
+| --- | --- |
+| `COHOST_DATABASE_URL` | Server-only restricted runtime connection for app records and Better Auth |
+| `BETTER_AUTH_SECRET` | Server-only random authentication secret, at least 32 characters |
+| `BETTER_AUTH_URL` | Canonical production HTTPS authentication/setup origin |
+| `COHOST_OWNER_EMAIL` | Server-only exact email granted owner management access |
+| `NEXT_PUBLIC_APP_URL` | Public production HTTPS calendar-export origin; match Better Auth's origin |
+| `BLOB_STORE_ID` | Server-only identifier of the connected private Blob store |
+| `BLOB_READ_WRITE_TOKEN` | Optional server-only local fallback; deployed store authorization uses Vercel integration |
+| `CRON_SECRET` | Optional server-only secret, at least 32 characters, for external/manual GET sync |
+| `COHOST_OWNER_REFERENCE_JSON` | Optional server-only private property/contact import |
+| `DATABASE_URL_UNPOOLED` | Administrator URL for private migration/setup tooling; do not deploy as runtime credentials |
 
-4. In the intended Supabase project, run migrations `001_cohost.sql` through `004_inspections.sql` from `supabase/migrations/` in numeric order. Apply only migrations not yet installed. Disable public signups and keep email confirmation enabled. In Supabase Auth URL Configuration, set Site URL to `https://YOUR-PRODUCTION-DOMAIN` and add the exact `https://YOUR-PRODUCTION-DOMAIN/account/setup` to Redirect URLs. Invite the owner through Supabase Auth and have them choose their password on the setup page. For inspector accounts, approve the email in the owner dashboard first, then send a separate Supabase Auth invitation to that email; the app does not send invitations. Trusted-server invitations/recovery requests should set `redirectTo` to that production setup URL. Dashboard emails that redirect to the root are forwarded to setup by the app. See [password setup and recovery](backend.md#password-setup-and-recovery).
-5. Configure custom SMTP in Supabase Auth for real inspector invitation/recovery delivery. The default sender is restricted to the project's organization team. Follow [password setup and delivery](backend.md#password-setup-and-recovery), then deploy the app. If the final production origin differs from `NEXT_PUBLIC_APP_URL`, update that variable and redeploy. Environment-variable changes apply to subsequent builds.
-6. Sign in, review the property/contact import, rename Lawton's provisional rooms, and configure the real listing feeds under Channel sync. Follow the two-way block tests in [backend setup](backend.md) before using the calendars for real bookings.
+4. Follow [account setup](accounts.md) to provision the owner's private setup link. The owner chooses a password, approves inspectors, and shares their setup links privately. SMTP is not needed; approval attests the intended recipient rather than independently proving inbox ownership.
+5. Deploy and verify the production origin. Keep both origin variables aligned after a domain change and rebuild after changing public variables. Verify actual private schedule delivery using [scheduling checks](calendar-schedule.md).
+6. Review properties/contacts, rename Lawton's rooms, and add real feeds. Complete the two-way block/cancellation checks in [backend setup](backend.md) before relying on live availability.
 
-The included five-minute cron requires a Vercel plan that supports that interval. If using Hobby, remove the `crons` entry from `vercel.json` and use an external scheduler that sends `Authorization: Bearer <CRON_SECRET>` to `/api/cron/sync` every five minutes. Keep the secret out of the URL. A working scheduler is required for unattended imports.
+The private Vercel Schedule requests calendar sync every 15 minutes with a 15-minute jitter window. The optional `/api/cron/sync` endpoint requires `Authorization: Bearer <CRON_SECRET>` for external/manual calls; keep its secret out of URLs. Native private schedule delivery does not require that fallback secret.
 
-Vercel's Git integration can build future pushes automatically. Keep the app in its own Vercel project so it does not replace an unrelated existing website. Production calendar export URLs must be reachable by Airbnb/Vrbo without a Vercel login challenge; the app protects private records with owner login and export feeds with private tokens.
+Airbnb/Vrbo must fetch tokenized production calendar URLs without a Vercel login challenge. Staff authentication protects business records, opaque tokens protect exports, and private file downloads require app authentication.
 
-## What remains separate
+## Deployment verification
 
-Creating the GitHub repository does not configure live login, a database, channel connections, or hosting. Those are complete only after their account setup and end-to-end verification. iCal polling still has delays and cannot guarantee zero double bookings.
+Repository upload, database provisioning, deployment, schedule delivery, and actual channel mapping are separate steps. Verify each against the real environment. A passing build does not establish runtime login, private file access, scheduled execution, or Airbnb/Vrbo round trips. iCal delays remain and cannot guarantee zero double bookings.
 
-References: [GitHub repository creation](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository), [Vercel GitHub deployments](https://vercel.com/docs/git/vercel-for-github), [Vercel environment variables](https://vercel.com/docs/environment-variables).
+References: [Vercel GitHub deployments](https://vercel.com/docs/git/vercel-for-github), [environment variables](https://vercel.com/docs/environment-variables), [private Blob storage](https://vercel.com/docs/vercel-blob/private-storage).

@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DatabaseClient } from './postgres';
 import { parseCalendar, validateFeedUrl } from './calendar';
 import type { Feed } from './types';
 const MAX_BYTES=2_000_000;
@@ -14,7 +14,7 @@ export async function downloadFeed(feed:Feed){
  const joined=new Uint8Array(size);let cursor=0;for(const chunk of chunks){joined.set(chunk,cursor);cursor+=chunk.byteLength;}
  return parseCalendar(new TextDecoder('utf-8',{fatal:true}).decode(joined));
 }
-export async function syncFeed(db:SupabaseClient,feed:Feed){
+export async function syncFeed(db:DatabaseClient,feed:Feed){
  const lease=randomUUID();
  const {data:acquired,error:leaseError}=await db.rpc('acquire_feed_sync',{p_feed:feed.id,p_lease:lease,p_url:feed.url});
  if(leaseError)return {id:feed.id,ok:false,error:'Calendar sync could not start. Check the database migration. Existing blocks were retained.'};
@@ -31,7 +31,7 @@ export async function syncFeed(db:SupabaseClient,feed:Feed){
   return {id:feed.id,ok:false,error:safe};
  }
 }
-export async function syncFeeds(db:SupabaseClient,feeds:Feed[]){
+export async function syncFeeds(db:DatabaseClient,feeds:Feed[]){
  const results=[];const deadline=Date.now()+45000;
  for(let i=0;i<feeds.length;i+=3){
   if(Date.now()>deadline){results.push(...feeds.slice(i).map(f=>({id:f.id,ok:false,error:'Sync deferred to the next run. Existing blocks retained.'})));break;}

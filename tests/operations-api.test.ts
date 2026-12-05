@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DatabaseClient } from "../lib/server/postgres";
 import {
   cleaningValues,
   laundryValues,
@@ -238,7 +238,7 @@ test("request allowlists reject ownership/history injection and invalid costs", 
 });
 test("stale operation writes report an actionable 409 without swallowing scope failures", () => {
   assert.throws(
-    () => operationError({ code: "PGRST116", message: "No row" }),
+    () => operationError({ code: "ROW_COUNT", message: "No row" }),
     (error: unknown) =>
       error instanceof HttpError &&
       error.status === 409 &&
@@ -272,7 +272,7 @@ test("existing room operations can finish after reclassification without opening
         };
         return query;
       },
-    }) as unknown as SupabaseClient;
+    }) as unknown as DatabaseClient;
   const value = { property_id: property, unit_id: room };
   await assert.rejects(
     () => operationParents(mock(), workspace, value),

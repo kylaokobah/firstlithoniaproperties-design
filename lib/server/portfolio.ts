@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DatabaseClient } from './postgres';
 import { day, HttpError, optionalUuid, text, uuid } from './http';
 
 type Input=Record<string,unknown>;
@@ -61,15 +61,15 @@ export function completionValues(input:Input){
  const next=optionalDay(input.next_due_date);if(input.create_next&&!next)throw new HttpError(400,'Confirm the next due date');if(!input.create_next&&next)throw new HttpError(400,'Select create next renewal to use a next due date');
  return {completed_date:day(input.completed_date),create_next:input.create_next,next_due_date:next};
 }
-export async function portfolioRows(db:SupabaseClient,workspaceId:string,table:'properties'|'property_services'|'property_obligations'){
+export async function portfolioRows(db:DatabaseClient,workspaceId:string,table:'properties'|'property_services'|'property_obligations'){
  const rows:Input[]=[];
  for(let offset=0;offset<20000;offset+=1000){const {data,error}=await db.from(table).select('*').eq('workspace_id',workspaceId).order('id').range(offset,offset+999);if(error)throw new HttpError(503,'Run the All Properties database migration (002_portfolio.sql) to finish setup.');rows.push(...(data??[]));if((data??[]).length<1000)return rows;}
  throw new HttpError(503,'This portfolio exceeds the current record limit. Archive older records or enable pagination before continuing.');
 }
-export async function portfolioRecord(db:SupabaseClient,workspaceId:string,table:'property_services'|'property_obligations',id:string){
+export async function portfolioRecord(db:DatabaseClient,workspaceId:string,table:'property_services'|'property_obligations',id:string){
  const {data,error}=await db.from(table).select('*').eq('id',id).eq('workspace_id',workspaceId).maybeSingle();if(error)throw new HttpError(503,'The property tracker could not be loaded. Check database migration 002.');if(!data)throw new HttpError(404,'Record not found');return data as Input;
 }
-export async function portfolioParents(db:SupabaseClient,workspaceId:string,propertyId:string,contactId:string|null=null){
+export async function portfolioParents(db:DatabaseClient,workspaceId:string,propertyId:string,contactId:string|null=null){
  const {data:property}=await db.from('properties').select('id').eq('id',propertyId).eq('workspace_id',workspaceId).maybeSingle();if(!property)throw new HttpError(400,'Select a property in this workspace');
  if(contactId){const {data:contact}=await db.from('contacts').select('id').eq('id',contactId).eq('workspace_id',workspaceId).maybeSingle();if(!contact)throw new HttpError(400,'Select a vendor contact in this workspace');}
 }

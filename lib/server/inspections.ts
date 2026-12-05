@@ -1,10 +1,10 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DatabaseClient } from "./postgres";
 import { authenticate, authorizeOwner } from "./db";
 import { HttpError } from "./http";
 import { inspectionError } from "./inspection-values";
 export type InspectionPrincipal = {
   role: "owner" | "inspector";
-  db: SupabaseClient;
+  db: DatabaseClient;
   workspaceId: string;
   userId: string;
   email: string;
@@ -71,7 +71,7 @@ export async function inspectionFor(
   return data;
 }
 export async function inspectionParents(
-  db: SupabaseClient,
+  db: DatabaseClient,
   workspaceId: string,
   value: Record<string, unknown>,
 ) {

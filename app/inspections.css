@@ -408,6 +408,13 @@
 .ins-inspector .button {
   font-size: 12px;
 }
+.ins-inspector > .ins-row-actions {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .ins-modal {
   width: 650px;
 }
@@ -1539,6 +1546,14 @@
     font-size: 11px;
     padding: 8px 11px;
     margin-left: 53px;
+  }
+  .ins-inspector > .ins-row-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 53px;
+  }
+  .ins-inspector .ins-row-actions .button {
+    margin-left: 0;
   }
   .ins-access-note {
     font-size: 12px;
