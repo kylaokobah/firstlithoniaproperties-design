@@ -1,0 +1,158 @@
+import { addDays, iso } from "./dates";
+import type { Property } from "./types";
+import type {
+  PortfolioData,
+  PortfolioProperty,
+  ServiceRecord,
+  Obligation,
+} from "./portfolio-types";
+export function createPortfolioDemo(
+  furnishedProperties: Property[],
+): PortfolioData {
+  const today = iso(new Date());
+  const properties: PortfolioProperty[] = [
+    ...furnishedProperties.map((p) => ({
+      ...p,
+      rental_type: "furnished" as const,
+      county: "",
+      state: "GA",
+      notes: "Furnished inventory is also shown in the main hosting workspace.",
+    })),
+    {
+      id: "sample-maple",
+      name: "Maple House",
+      location: "Sample unfurnished property",
+      bedrooms: 3,
+      bathrooms: 2,
+      shared: false,
+      color: "#bd865e",
+      rental_type: "unfurnished",
+      county: "",
+      state: "",
+      notes: "Fictional property for exploring the portfolio tools.",
+    },
+    {
+      id: "sample-oak",
+      name: "Oak Duplex",
+      location: "Sample unfurnished property",
+      bedrooms: 4,
+      bathrooms: 2,
+      shared: false,
+      color: "#6b8eab",
+      rental_type: "unfurnished",
+      county: "",
+      state: "",
+      notes:
+        "Fictional property. Replace with your actual portfolio in the live workspace.",
+    },
+  ];
+  const services: ServiceRecord[] = [
+    {
+      id: "sample-service-1",
+      property_id: "sample-maple",
+      title: "Repair leaking kitchen faucet",
+      category: "repair",
+      priority: "urgent",
+      status: "open",
+      requested_date: addDays(today, -5),
+      due_date: addDays(today, -2),
+      completed_date: null,
+      vendor_contact_id: null,
+      assignee: "",
+      cost: null,
+      notes: "Sample work order. Vendor and actual cost have not been entered.",
+    },
+    {
+      id: "sample-service-2",
+      property_id: "sample-oak",
+      title: "Seasonal HVAC service",
+      category: "maintenance",
+      priority: "normal",
+      status: "scheduled",
+      requested_date: addDays(today, -2),
+      due_date: addDays(today, 6),
+      completed_date: null,
+      vendor_contact_id: null,
+      assignee: "Sample HVAC provider",
+      cost: 180,
+      notes: "Sample quoted amount; update with the final cost after the work.",
+    },
+    {
+      id: "sample-service-3",
+      property_id: "sample-maple",
+      title: "Replace hallway smoke detector",
+      category: "maintenance",
+      priority: "normal",
+      status: "completed",
+      requested_date: addDays(today, -20),
+      due_date: addDays(today, -12),
+      completed_date: addDays(today, -13),
+      vendor_contact_id: null,
+      assignee: "Sample maintenance team",
+      cost: 65,
+      notes: "Completed sample service record retained in history.",
+    },
+  ];
+  const obligation = (
+    id: string,
+    property_id: string,
+    title: string,
+    kind: Obligation["kind"],
+    offset: number,
+    amount: number | null,
+  ): Obligation => ({
+    id,
+    property_id,
+    title,
+    kind,
+    jurisdiction: "",
+    reference_number: "",
+    due_date: addDays(today, offset),
+    amount,
+    recurrence: "annual",
+    status: "open",
+    completed_date: null,
+    notes:
+      "Illustrative sample date and amount only. This is not an actual tax or license deadline.",
+    document_url: "",
+    previous_id: null,
+  });
+  return {
+    properties,
+    services,
+    obligations: [
+      obligation(
+        "sample-obligation-1",
+        "sample-maple",
+        "Property tax installment",
+        "property_tax",
+        12,
+        1850,
+      ),
+      obligation(
+        "sample-obligation-2",
+        "sample-oak",
+        "County business license renewal",
+        "county_license",
+        24,
+        null,
+      ),
+      obligation(
+        "sample-obligation-3",
+        "sample-maple",
+        "State license review",
+        "state_license",
+        -4,
+        null,
+      ),
+      obligation(
+        "sample-obligation-4",
+        "sample-oak",
+        "Property insurance renewal",
+        "insurance",
+        55,
+        null,
+      ),
+    ],
+  };
+}

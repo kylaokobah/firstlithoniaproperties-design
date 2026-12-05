@@ -1,0 +1,148 @@
+.account-setup {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 48px 20px;
+  background: var(--brand-blue);
+  color: var(--brand-ink);
+  font-family: var(--font-body);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.account-setup::before,
+.account-setup::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.account-setup::before {
+  left: 0;
+  top: 29%;
+  width: max(18%, calc((100vw - 460px) / 2));
+  height: 30%;
+  border-top: 1px solid var(--brand-orange);
+  border-right: 1px solid var(--brand-orange);
+  border-top-right-radius: 9px;
+}
+.account-setup::after {
+  right: 0;
+  bottom: 20%;
+  width: 38%;
+  height: 20%;
+  border-bottom: 1px solid var(--brand-orange);
+  border-left: 1px solid var(--brand-orange);
+  border-bottom-left-radius: 9px;
+}
+.account-setup-card {
+  width: min(100%, 460px);
+  padding: 36px;
+  background: var(--brand-cream);
+  border: 1px solid var(--brand-orange);
+  border-top-width: 5px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.account-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--brand-blue);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.7px;
+  margin-bottom: 30px;
+}
+.account-symbol {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  border-radius: 4px;
+  background: var(--brand-orange);
+  color: var(--brand-ink);
+  margin-bottom: 22px;
+}
+.account-setup-card h1 {
+  color: var(--brand-blue);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 42px;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+  line-height: 1.02;
+  margin-bottom: 16px;
+}
+.account-setup-card > p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--brand-muted);
+  overflow-wrap: anywhere;
+}
+.account-password-form {
+  display: grid;
+  gap: 19px;
+  margin-top: 26px;
+}
+.account-password-form label {
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-blue);
+}
+.account-password-form input {
+  width: 100%;
+  color: var(--brand-ink);
+  background: var(--brand-white);
+  border-color: var(--brand-blue);
+  border-radius: 3px;
+}
+.account-password-form input:focus-visible,
+.account-setup-card a:focus-visible,
+.account-setup-card button:focus-visible {
+  outline: 3px solid var(--brand-orange);
+  outline-offset: 3px;
+}
+.account-password-help {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--brand-muted);
+}
+.account-password-form .button,
+.account-setup-card .account-return {
+  justify-content: center;
+  min-height: 46px;
+  color: var(--brand-ink);
+  background: var(--brand-orange);
+  border-color: var(--brand-orange);
+  border-radius: 3px;
+  font-weight: 600;
+}
+.account-return {
+  display: flex;
+  margin-top: 25px;
+}
+.account-login-link {
+  display: inline-block;
+  margin-top: 23px;
+  font-size: 14px;
+  color: var(--brand-blue);
+  font-weight: 600;
+  border-bottom: 1px solid var(--brand-orange);
+  padding-bottom: 3px;
+}
+.account-setup-card > .form-error {
+  margin-top: 24px;
+}
+@media (max-width: 480px) {
+  .account-setup-card {
+    padding: 28px 23px;
+  }
+  .account-setup-card h1 {
+    font-size: 36px;
+  }
+}
