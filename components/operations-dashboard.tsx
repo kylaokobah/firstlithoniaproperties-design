@@ -933,13 +933,14 @@ export default function OperationsDashboard({
                 <div>
                   <h2>Plan the next turnovers</h2>
                   <p>
-                    Reservation checkouts without a matching turnover or deep
-                    clean.
+                    Showing all {unscheduled.length}{" "}
+                    {unscheduled.length === 1 ? "checkout" : "checkouts"} needing
+                    a turnover or deep clean in the next 14 days.
                   </p>
                 </div>
                 <CalendarDays size={19} />
               </div>
-              {unscheduled.slice(0, 4).map((row) => (
+              {unscheduled.map((row) => (
                 <div className="op-checkout-row" key={row.id}>
                   <span className="op-checkout-icon">
                     <DoorOpen size={18} />

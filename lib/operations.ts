@@ -65,23 +65,30 @@ export function cleaningGaps(
   visits: CleaningVisit[],
   today = iso(new Date()),
 ): Reservation[] {
-  return reservations.filter(
-    (r) =>
-      r.status === "confirmed" &&
-      r.channel !== "owner" &&
-      r.check_out >= today &&
-      r.check_out <= addDays(today, 14) &&
-      !visits.some(
-        (v) =>
-          v.status !== "cancelled" &&
-          v.property_id === r.property_id &&
-          ["turnover", "deep_clean"].includes(v.cleaning_type) &&
-          (!v.unit_id || v.unit_id === r.unit_id) &&
-          ((v.related_reservation_id === r.id &&
-            v.service_date >= r.check_out) ||
-            v.service_date === r.check_out),
-      ),
-  );
+  return reservations
+    .filter(
+      (r) =>
+        r.status === "confirmed" &&
+        r.channel !== "owner" &&
+        r.check_out >= today &&
+        r.check_out <= addDays(today, 14) &&
+        !visits.some(
+          (v) =>
+            v.status !== "cancelled" &&
+            v.property_id === r.property_id &&
+            ["turnover", "deep_clean"].includes(v.cleaning_type) &&
+            (!v.unit_id || v.unit_id === r.unit_id) &&
+            ((v.related_reservation_id === r.id &&
+              v.service_date >= r.check_out) ||
+              v.service_date === r.check_out),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        a.check_out.localeCompare(b.check_out) ||
+        a.check_in.localeCompare(b.check_in) ||
+        a.id.localeCompare(b.id),
+    );
 }
 export function timeLabel(value: string): string {
   if (!value) return "Time not entered";

@@ -106,6 +106,75 @@ test("whole-home cleaning covers a room turnover; a sibling-room visit does not"
     1,
   );
 });
+test("turnover planning keeps every checkout and sorts by checkout, check-in, and ID without changing its input", () => {
+  const reservation = {
+    ...base.reservations[0],
+    property_id: "lawton",
+    status: "confirmed" as const,
+    channel: "airbnb" as const,
+  };
+  const reservations = [
+    {
+      ...reservation,
+      id: "late-room-1",
+      unit_id: "room-1",
+      check_in: "2026-12-06",
+      check_out: "2026-12-07",
+    },
+    {
+      ...reservation,
+      id: "same-dates-b-room-2",
+      unit_id: "room-2",
+      check_in: "2026-12-04",
+      check_out: "2026-12-05",
+    },
+    {
+      ...reservation,
+      id: "middle-whole-home",
+      property_id: "piedmont",
+      unit_id: null,
+      check_in: "2026-12-04",
+      check_out: "2026-12-06",
+    },
+    {
+      ...reservation,
+      id: "early-check-in-room-1",
+      unit_id: "room-1",
+      check_in: "2026-12-03",
+      check_out: "2026-12-05",
+    },
+    {
+      ...reservation,
+      id: "latest-room-2",
+      unit_id: "room-2",
+      check_in: "2026-12-07",
+      check_out: "2026-12-08",
+    },
+    {
+      ...reservation,
+      id: "same-dates-a-room-3",
+      unit_id: "room-3",
+      check_in: "2026-12-04",
+      check_out: "2026-12-05",
+    },
+  ];
+  const original = structuredClone(reservations);
+  const result = cleaningGaps(reservations, [], "2026-12-04");
+
+  assert.equal(result.length, 6);
+  assert.deepEqual(
+    result.map((row) => row.id),
+    [
+      "early-check-in-room-1",
+      "same-dates-a-room-3",
+      "same-dates-b-room-2",
+      "middle-whole-home",
+      "late-room-1",
+      "latest-room-2",
+    ],
+  );
+  assert.deepEqual(reservations, original);
+});
 test("time labels are explicit and unknown times remain unknown", () => {
   assert.equal(timeLabel("00:00"), "12:00 AM");
   assert.equal(timeLabel("13:30"), "1:30 PM");
