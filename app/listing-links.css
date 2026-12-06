@@ -1,0 +1,91 @@
+.room-chips > .listing-room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  color: #004aad;
+  background: #f5f5dc;
+  border: 1px solid #004aad;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.room-chips > .listing-room-chip:hover {
+  border-color: #ff751f;
+  background: #fff0d4;
+}
+.listing-room-chip:focus-visible,
+.listing-dialog button:focus-visible,
+.listing-dialog a:focus-visible,
+.listing-dialog summary:focus-visible {
+  outline: 2px solid #ff751f;
+  outline-offset: 3px;
+}
+.listing-dialog {
+  color: #004aad;
+  background: #f5f5dc;
+  border: 1px solid #004aad;
+  border-top: 4px solid #ff751f;
+  border-radius: 7px;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  box-shadow: 0 24px 90px #002e6480;
+}
+.listing-dialog::backdrop { background: #00265299; }
+.listing-dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 26px 20px;
+  border-bottom: 1px solid #004aad30;
+}
+.listing-dialog-heading h2 {
+  font-family: var(--font-display, "League Spartan", sans-serif);
+  font-size: 30px;
+  font-weight: 800;
+  margin-top: 7px;
+}
+.listing-eyebrow { color: #425b6c; font-size: 12px; }
+.listing-dialog-body { padding: 22px 26px 26px; }
+.listing-intro { color: #425b6c; font-size: 13px; line-height: 1.8; margin-bottom: 20px; }
+.listing-platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.listing-platform { border: 1px solid #004aad40; border-radius: 5px; padding: 19px; min-width: 0; }
+.listing-platform-heading { display: flex; gap: 10px; align-items: center; margin-bottom: 17px; }
+.listing-platform-heading h3 { font-family: var(--font-display, "League Spartan", sans-serif); font-size: 21px; font-weight: 800; }
+.listing-platform-logo { display: inline-flex; justify-content: center; align-items: center; width: 29px; height: 29px; border-radius: 5px; font-size: 19px; font-weight: 700; background: #ffddbf; color: #ad4313; }
+.listing-platform-logo.vrbo { color: #004aad; background: #dceaff; }
+.listing-label { display: block; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.listing-url { font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; margin: 8px 0 17px; }
+.listing-url a { color: #425b6c; text-decoration: underline; text-underline-offset: 3px; }
+.listing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.listing-actions .button { font-size: 12px; padding: 9px 12px; }
+.listing-archive-button { color: #425b6c; display: inline-flex; gap: 5px; align-items: center; border: 0; background: transparent; font-size: 11px; padding: 7px 0; }
+.listing-missing { color: #425b6c; font-size: 12px; line-height: 1.8; min-height: 56px; margin-bottom: 14px; }
+.listing-loading { display: flex; align-items: center; justify-content: center; gap: 10px; color: #425b6c; font-size: 13px; padding: 45px 10px; }
+.listing-notice { border-left: 3px solid #ff751f; padding: 10px 12px; font-size: 12px; background: #fff0d4; margin-bottom: 16px; line-height: 1.7; }
+.listing-archived { margin-top: 22px; border-top: 1px solid #004aad30; padding-top: 17px; font-size: 12px; }
+.listing-archived summary { cursor: pointer; font-weight: 600; }
+.listing-archived-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 15px 0; }
+.listing-archived-row + .listing-archived-row { border-top: 1px solid #004aad20; }
+.listing-archived-row > div { min-width: 0; }
+.listing-archived-row small { display: block; margin-top: 6px; font-size: 10px; color: #425b6c; overflow-wrap: anywhere; }
+.listing-form { margin-top: 22px; padding-top: 21px; border-top: 1px solid #004aad40; }
+.listing-form h3 { font-family: var(--font-display, "League Spartan", sans-serif); font-size: 23px; margin-bottom: 16px; }
+.listing-form label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 500; margin-bottom: 15px; }
+.listing-form input, .listing-form select { width: 100%; padding: 12px; color: #004aad; background: #fffef0; border: 1px solid #004aad50; border-radius: 4px; font-family: inherit; font-size: 13px; }
+.listing-form select:disabled { opacity: 1; color: #425b6c; background: #e9ebd3; }
+.listing-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+@media (max-width: 620px) {
+  .listing-dialog-heading { padding: 20px; }
+  .listing-dialog-body { padding: 20px; }
+  .listing-platforms { grid-template-columns: 1fr; }
+  .listing-dialog-heading h2 { font-size: 27px; }
+  .listing-missing { min-height: 0; }
+  .listing-platform { padding: 17px; }
+}

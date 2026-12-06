@@ -22,6 +22,7 @@ const tables = new Set([
   "property_services", "property_obligations", "laundry_loads", "cleaning_visits",
   "inspector_members", "property_inspections", "inspection_files", "inspection_submissions",
   "utility_accounts", "utility_invoices",
+  "listing_links",
 ]);
 const jsonColumns = new Set(["checklist", "responses"]);
 const rpcDefinitions = {

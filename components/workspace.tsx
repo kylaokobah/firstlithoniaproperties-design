@@ -83,6 +83,7 @@ const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
     </div>
   ),
 });
+const ListingLinksDialog = dynamic(() => import("./listing-links-dialog"));
 const UtilitiesDashboard = dynamic(() => import("./utilities-dashboard"), {
   loading: () => <div className="card empty" role="status">Opening utilities…</div>,
 });
@@ -125,6 +126,7 @@ type Modal =
   | { type: "feed"; feed?: Feed }
   | { type: "property"; property: Property }
   | { type: "detail"; reservation: Reservation }
+  | { type: "listing_links"; property: Property; unit: Unit | null }
   | null;
 const channels: Record<Channel, string> = {
   airbnb: "Airbnb",
@@ -1358,10 +1360,17 @@ export default function Workspace({
                           state.units
                             .filter((u) => u.property_id === p.id)
                             .map((u) => (
-                              <span key={u.id}>
+                              <button
+                                type="button"
+                                className="listing-room-chip"
+                                key={u.id}
+                                aria-label={`View listing links for ${p.name} ${u.name}`}
+                                onClick={() => setModal({ type: "listing_links", property: p, unit: u })}
+                              >
                                 <DoorOpen size={14} />
                                 {u.name}
-                              </span>
+                                <Link2 size={12} aria-hidden="true" />
+                              </button>
                             ))
                         ) : (
                           <button
@@ -1374,10 +1383,16 @@ export default function Workspace({
                           </button>
                         )
                       ) : (
-                        <span>
+                        <button
+                          type="button"
+                          className="listing-room-chip"
+                          aria-label={`View listing links for ${p.name} entire property`}
+                          onClick={() => setModal({ type: "listing_links", property: p, unit: null })}
+                        >
                           <Home size={14} />
                           Entire property
-                        </span>
+                          <Link2 size={12} aria-hidden="true" />
+                        </button>
                       )}
                     </div>
                     <div className="property-bottom">
@@ -1893,6 +1908,16 @@ export default function Workspace({
           initialProperty={
             propertyFilter === "all" ? state.properties[0]?.id : propertyFilter
           }
+        />
+      )}
+      {modal?.type === "listing_links" && (
+        <ListingLinksDialog
+          key={`${modal.property.id}:${modal.unit?.id || "whole-home"}`}
+          property={modal.property}
+          unit={modal.unit}
+          mode={mode}
+          api={api}
+          onClose={close}
         />
       )}
       {modal?.type === "contact" && (

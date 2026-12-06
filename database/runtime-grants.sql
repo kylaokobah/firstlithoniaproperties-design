@@ -1,6 +1,9 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
+grant select on public.listing_links to cohost_runtime;
+grant insert(workspace_id,property_id,unit_id,platform,url,label,active),update(url,label,active)
+ on public.listing_links to cohost_runtime;
 grant select on public.utility_preferences to cohost_runtime;
 grant insert(workspace_id,email_recipients),update(email_recipients) on public.utility_preferences to cohost_runtime;
 -- Source labels/cell provenance are administrator-only imports. Runtime edits cannot rewrite them.

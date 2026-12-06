@@ -25,6 +25,8 @@ Booking conflicts, property classification, calendar synchronization leases, ren
 
 Migration `012_utility_preferences.sql` stores private reminder recipient preferences and the administrator-imported workbook reconciliation report. Owner routes can update recipients; runtime credentials cannot edit imported provenance. Dashboard reminders are active after provider dates are entered. Email delivery is deferred until a sending service and domain are configured; saving recipients does not send email.
 
+Migration `013_listing_links.sql` stores public Airbnb and Vrbo posting URLs separately from calendar connections. One active link is allowed per platform and property or room; archived links remain recoverable. Owner routes validate the posting URL, property and room scope, immutable identities, and the timestamp loaded by the edit form. Runtime credentials may update only the URL, label, and active status. Listing links do not change calendar synchronization or reservation availability.
+
 After migration, exercise these rules against PostgreSQL with:
 
 ```sh
