@@ -23,6 +23,7 @@ const tables = new Set([
   "inspector_members", "property_inspections", "inspection_files", "inspection_submissions",
   "utility_accounts", "utility_invoices",
   "listing_links",
+  "annual_cost_plans", "unassigned_cost_entries", "utility_preferences",
 ]);
 const jsonColumns = new Set(["checklist", "responses"]);
 const rpcDefinitions = {
@@ -45,6 +46,7 @@ const rpcDefinitions = {
   review_inspection: { p_workspace: "uuid", p_inspection: "uuid", p_decision: "text", p_notes: "text" },
   finalize_inspection_file: { p_file: "uuid", p_actor: "uuid" },
   reserve_inspection_file: { p_inspection: "uuid", p_actor: "uuid", p_file: "uuid", p_name: "text", p_mime: "text", p_size: "integer" },
+  assign_operating_cost_entries: { p_workspace: "uuid", p_account: "uuid", p_entries: "jsonb", p_invoice_versions: "jsonb" },
 } as const;
 const voidRpcs = new Set(["seed_owner_reference", "fail_feed_sync"]);
 function identifier(value: string): string {

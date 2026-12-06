@@ -27,6 +27,8 @@ Migration `012_utility_preferences.sql` stores private reminder recipient prefer
 
 Migration `013_listing_links.sql` stores public Airbnb and Vrbo posting URLs separately from calendar connections. One active link is allowed per platform and property or room; archived links remain recoverable. Owner routes validate the posting URL, property and room scope, immutable identities, and the timestamp loaded by the edit form. Runtime credentials may update only the URL, label, and active status. Listing links do not change calendar synchronization or reservation availability.
 
+Migration `014_operating_costs.sql` expands the existing invoice ledger to operating expense categories and monthly, two-month, quarterly, annual, and one-off billing cadences. Annual rate plans are stored separately from actual invoices, with explicit quote and funding classifications; mortgage escrow is excluded from a separate reserve calculation. Imported unassigned source expenses remain read-only. An owner-confirmed allocation uses one transaction and compares both source versions and the target invoices shown in the preview, preserving source history and resetting review/payment confirmation. Annual planning figures and tax/license reminders are never added to actual spending totals.
+
 After migration, exercise these rules against PostgreSQL with:
 
 ```sh

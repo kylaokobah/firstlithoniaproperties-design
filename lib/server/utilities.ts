@@ -2,11 +2,12 @@ import type { DatabaseClient } from "./postgres";
 import { day, HttpError, text, uuid } from "./http";
 import { money } from "./portfolio";
 import { propertyToday } from "../stay-movements";
-import type { UtilityCategory, UtilityPaymentStatus } from "../utilities-types";
+import type { BillingFrequency, UtilityCategory, UtilityPaymentStatus } from "../utilities-types";
 
 type Input = Record<string, unknown>;
 type UtilityTable = "utility_accounts" | "utility_invoices";
-export const utilityCategories = ["electricity", "gas", "water_sewer", "internet", "trash", "other"] as const;
+export const utilityCategories = ["electricity", "gas", "water_sewer", "internet", "trash", "security", "lawn", "pest", "mosquito", "hoa", "assessment", "property_tax", "insurance", "license", "inspection", "repairs", "fees", "other"] as const;
+export const billingFrequencies = ["monthly", "every_two_months", "quarterly", "annual", "one_off"] as const;
 const paymentStatuses = ["unknown", "unpaid", "paid"] as const;
 function only(input: Input, keys: readonly string[]) {
   if (Object.keys(input).some((key) => !keys.includes(key)))
@@ -33,17 +34,32 @@ export function expectedUtilityVersion(input: Input): string {
   return value;
 }
 export function utilityAccountValues(input: Input, existing?: Input) {
-  only(input, ["property_id", "provider", "name", "category", "invoice_day", "payment_due_day", "active", "notes", ...(existing ? ["expected_updated_at"] : [])]);
+  only(input, ["property_id", "provider", "name", "category", "billing_frequency", "invoice_month", "invoice_day", "payment_due_day", "active", "notes", ...(existing ? ["expected_updated_at"] : [])]);
   const values = { ...existing, ...input };
   if (existing && input.property_id !== undefined && input.property_id !== existing.property_id)
     throw new HttpError(400, "A utility account cannot be moved to another property.");
   if (typeof (values.active ?? true) !== "boolean") throw new HttpError(400, "Choose whether the utility account is active.");
+  const frequency = choice<BillingFrequency>(values.billing_frequency ?? "monthly", billingFrequencies, "billing frequency");
+  const invoiceDay = monthlyDay(values.invoice_day);
+  let invoiceMonth: number | null = null;
+  if (values.invoice_month != null && values.invoice_month !== "") {
+    if (typeof values.invoice_month !== "number" || !Number.isInteger(values.invoice_month) || values.invoice_month < 1 || values.invoice_month > 12)
+      throw new HttpError(400, "Choose an invoice month from January to December, or leave it blank.");
+    invoiceMonth = values.invoice_month;
+  }
+  if (frequency === "one_off" && invoiceDay !== null) throw new HttpError(400, "One-time costs do not have a recurring invoice day.");
+  if (["annual", "quarterly", "every_two_months"].includes(frequency) && invoiceDay !== null && invoiceMonth === null)
+    throw new HttpError(400, "Choose the invoice month before enabling this recurring reminder.");
+  if ((frequency === "monthly" || frequency === "one_off") && invoiceMonth !== null)
+    throw new HttpError(400, "Invoice month is available for costs recurring less often than monthly.");
   return {
     property_id: uuid(values.property_id, "property"),
     provider: text(values.provider, "utility provider", 160, true),
     name: text(values.name, "utility name", 100, true),
     category: choice<UtilityCategory>(values.category, utilityCategories, "utility category"),
-    invoice_day: monthlyDay(values.invoice_day),
+    billing_frequency: frequency,
+    invoice_month: invoiceMonth,
+    invoice_day: invoiceDay,
     payment_due_day: monthlyDay(values.payment_due_day),
     active: (values.active ?? true) as boolean,
     notes: text(values.notes ?? "", "notes", 4000),

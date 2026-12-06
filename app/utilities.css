@@ -86,5 +86,33 @@
 .ut-reminder-settings .ut-form { padding: 24px; }
 .ut-reminder-settings .ut-form > label { display: grid; gap: 9px; color: #004aad; font-size: 12px; font-weight: 500; }
 .ut-reminder-settings textarea { border-color: #ccd0bd; background: #fffef4; font-size: 12px; }
+.ut-annual-panel, .ut-unassigned-panel { display: grid; gap: 22px; }
+.ut-cost-stats { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.ut-tab-count { min-width: 19px; padding: 2px 4px; border: 1px solid currentColor; border-radius: 3px; font-size: 10px; }
+.ut-unassigned-notice { display: flex; align-items: center; gap: 15px; padding: 21px 24px; border: 1px solid #ff751f; border-left-width: 4px; border-radius: 5px; background: #f5f5dc; color: #004aad; }
+.ut-unassigned-notice > svg { flex-shrink: 0; }
+.ut-unassigned-notice > div { flex: 1; }
+.ut-unassigned-notice strong { font-size: 14px; line-height: 1.6; }
+.ut-unassigned-notice p { margin-top: 5px; font-size: 11px; line-height: 1.7; color: #536176; }
+.ut-unassigned-notice .button { flex-shrink: 0; }
+.ut-property-card > .ut-property-ytd { margin-top: 13px; padding-top: 12px; border-top: 1px solid #ccd0bd; }
+.ut-property-ytd b { color: #004aad; font-weight: 600; }
+.ut-allocation-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #ccd0bd; }
+.ut-allocation-toolbar label { display: grid; gap: 8px; color: #004aad; font-size: 11px; font-weight: 500; margin-right: auto; }
+.ut-allocation-toolbar select { max-width: 100%; border-color: #ccd0bd; border-radius: 4px; background: #fffef4; color: #004aad; font-size: 12px; padding: 9px 11px; }
+.ut-allocation-toolbar .button { font-size: 11px; }
+.ut-allocation-summary { padding: 17px; border: 1px solid #ccd0bd; border-left: 3px solid #ff751f; border-radius: 4px; }
+.ut-allocation-summary > strong { color: #004aad; font-size: 13px; }
+.ut-allocation-summary > p { margin: 10px 0; color: #536176; font-size: 11px; line-height: 1.8; }
+.ut-allocation-summary .ut-table th, .ut-allocation-summary .ut-table td { padding: 12px 9px; }
+.ut-form > .ut-check { display: flex; align-items: flex-start; gap: 9px; color: #004aad; font-size: 12px; line-height: 1.8; }
+.ut-history-toggle { display: block; width: 100%; padding: 20px 24px; background: transparent; color: #004aad; text-align: left; border: 0; font-size: 13px; font-weight: 600; }
+.ut-import-history { padding: 22px 24px; color: #536176; font-size: 12px; line-height: 1.8; }
+.ut-import-history summary { color: #004aad; cursor: pointer; font-weight: 600; }
+.ut-import-history p { margin-top: 12px; }
+.ut-annual-table .ut-plan-note { max-width: 250px; white-space: pre-wrap; }
+.ut-dashboard :is(button,input,select,textarea):focus-visible, .ut-dialog :is(button,input,select,textarea):focus-visible { outline: 2px solid #ff751f; outline-offset: 3px; }
+@media (max-width: 1150px) { .ut-cost-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 700px) { .ut-cost-stats { grid-template-columns: 1fr; } .ut-unassigned-notice { align-items: flex-start; flex-wrap: wrap; padding: 18px; } .ut-unassigned-notice > div { flex-basis: calc(100% - 40px); } .ut-unassigned-notice > .button { margin-left: 37px; } .ut-allocation-toolbar { padding: 18px; } .ut-allocation-toolbar label { width: 100%; } .ut-allocation-summary { padding: 13px; } .ut-dialog-heading h2 { font-size: 25px; } }
 @media (max-width: 1150px) { .ut-property-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .ut-stats { gap: 12px; } .ut-stats > div { padding: 18px; } }
 @media (max-width: 700px) { .ut-toolbar-actions { width: 100%; } .ut-tabs { width: 100%; } .ut-tabs button { flex-grow: 1; justify-content: center; padding: 10px; } .ut-filters { padding: 15px; gap: 13px; } .ut-filters label { flex: 1 1 100%; justify-content: space-between; } .ut-filters input, .ut-filters select { min-width: 165px; } .ut-filters > span { margin-left: 0; } .ut-stats { grid-template-columns: 1fr; } .ut-stats > div { gap: 10px; } .ut-property-grid, .ut-analysis-explainer { grid-template-columns: 1fr; } .ut-property-card { padding: 22px; } .ut-alert-row { flex-wrap: wrap; padding: 18px; } .ut-alert-row > .button { margin-left: 52px; } .ut-section .section-heading { padding: 20px; } .ut-section .section-heading h2 { font-size: 21px; } .ut-chart { padding: 16px 8px 0; } .ut-form-grid { grid-template-columns: 1fr; } .ut-wide { grid-column: auto; } .ut-dialog { padding: 22px; } }

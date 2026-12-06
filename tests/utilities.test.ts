@@ -19,6 +19,8 @@ const account = (
   name: "Electricity",
   category: "electricity",
   invoice_day: null,
+  billing_frequency: "monthly",
+  invoice_month: null,
   payment_due_day: null,
   schedule_start_month: null,
   active: true,

@@ -6,13 +6,28 @@ export type UtilityCategory =
   | "water_sewer"
   | "internet"
   | "trash"
+  | "security"
+  | "lawn"
+  | "pest"
+  | "mosquito"
+  | "hoa"
+  | "assessment"
+  | "property_tax"
+  | "insurance"
+  | "license"
+  | "inspection"
+  | "repairs"
+  | "fees"
   | "other";
+export type BillingFrequency = "monthly" | "every_two_months" | "quarterly" | "annual" | "one_off";
 export type UtilityAccount = {
   id: string;
   property_id: string;
   provider: string;
   name: string;
   category: UtilityCategory;
+  billing_frequency: BillingFrequency;
+  invoice_month: number | null;
   invoice_day: number | null;
   payment_due_day: number | null;
   schedule_start_month: string | null;

@@ -85,7 +85,7 @@ const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
 });
 const ListingLinksDialog = dynamic(() => import("./listing-links-dialog"));
 const UtilitiesDashboard = dynamic(() => import("./utilities-dashboard"), {
-  loading: () => <div className="card empty" role="status">Opening utilities…</div>,
+  loading: () => <div className="card empty" role="status">Opening property costs…</div>,
 });
 const OperationsDashboard = dynamic(() => import("./operations-dashboard"), {
   loading: () => (
@@ -881,9 +881,9 @@ export default function Workspace({
               className={view === "utilities" ? "active" : ""}
               onClick={() => changeView("utilities")}
             >
-              <Zap size={19} /> Utilities
+              <Zap size={19} /> Property costs
               {utilityAttention > 0 ? (
-                <span className="nav-count" aria-label={`${utilityAttention} utility items need attention`}>
+                <span className="nav-count" aria-label={`${utilityAttention} property cost items need attention`}>
                   {utilityAttention}
                 </span>
               ) : null}
@@ -1022,7 +1022,7 @@ export default function Workspace({
                     connections: "Channel sync",
                     settings: "Workspace settings",
                     portfolio: "All Properties",
-                    utilities: "Utilities",
+                    utilities: "Property costs",
                     operations: "Cleaning & laundry",
                     inspections: "Post-cleaning inspections",
                   }[view]
@@ -1043,7 +1043,7 @@ export default function Workspace({
                     portfolio:
                       "Maintenance, taxes, and renewals across every property.",
                     utilities:
-                      "Monthly utility costs, invoice reviews, and payment tracking for every property.",
+                      "Utilities, services, annual planning, and recorded costs for every property.",
                     operations:
                       "Know when the cleaner is coming and where your laundry is.",
                     inspections:
@@ -1831,6 +1831,7 @@ export default function Workspace({
               api={api}
               today={today}
               onAttentionCount={setUtilityAttention}
+              onOpenPortfolio={() => changeView("portfolio")}
             />
           )}
           {view === "inspections" && (

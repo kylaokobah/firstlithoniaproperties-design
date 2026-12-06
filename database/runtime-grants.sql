@@ -1,6 +1,11 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
+grant select on public.annual_cost_plans,public.unassigned_cost_entries to cohost_runtime;
+grant insert(workspace_id,property_id,year,title,category,provider,amount_per_occurrence,occurrences_per_year,cost_basis,funding_method,notes,active),
+ update(title,category,provider,amount_per_occurrence,occurrences_per_year,cost_basis,funding_method,notes,active) on public.annual_cost_plans to cohost_runtime;
+grant insert(billing_frequency,invoice_month),update(billing_frequency,invoice_month) on public.utility_accounts to cohost_runtime;
+grant execute on function public.assign_operating_cost_entries(uuid,uuid,jsonb,jsonb) to cohost_runtime;
 grant select on public.listing_links to cohost_runtime;
 grant insert(workspace_id,property_id,unit_id,platform,url,label,active),update(url,label,active)
  on public.listing_links to cohost_runtime;

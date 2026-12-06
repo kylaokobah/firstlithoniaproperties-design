@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Mail, Save } from "lucide-react";
+import type { UnassignedCostEntry } from "@/lib/operating-cost-types";
 
 type Report = {
   source_filename?: string; period_start?: string; period_end?: string; basis?: string;
@@ -9,14 +10,17 @@ type Report = {
   unknown_provider_rows?: unknown[];
 };
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-export default function UtilityReminderSettings({ api, mode, today }: {
+export default function UtilityReminderSettings({ api, mode, today, unassignedEntries = [], accountCount = 0, invoiceCount = 0, annualPlanCount = 0, onOpenUnassigned }: {
   api: (path: string, method?: string, body?: unknown) => Promise<any>; mode: "live" | "demo"; today: string;
+  unassignedEntries?: UnassignedCostEntry[]; accountCount?: number; invoiceCount?: number; annualPlanCount?: number; onOpenUnassigned?: () => void;
 }) {
   const [recipients, setRecipients] = useState("");
   const [report, setReport] = useState<Report>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [saved, setSaved] = useState(false);
+  const unassigned = unassignedEntries.filter((entry) => !entry.assigned_invoice_id);
+  const unassignedCents = unassigned.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0);
   useEffect(() => {
     let active = true;
     if (mode === "demo") {
@@ -40,7 +44,7 @@ export default function UtilityReminderSettings({ api, mode, today }: {
   }
   return <div className="ut-reminder-settings">
     <section className="card ut-section"><div className="section-heading"><div><h2><Bell size={19} /> Dashboard reminders</h2><p>Active now · Atlanta time · {today}</p></div></div>
-      <div className="ut-analysis-explainer"><p>Set each provider’s expected invoice day and payment due day under Providers. The dashboard will keep invoice reviews visible until they are marked reviewed, and show payment reminders for due invoices that have not been confirmed paid.</p><p>Days 29–31 use the last day of shorter months. A due day earlier than the invoice day falls in the following month. Unknown schedules remain blank until you enter them.</p></div>
+      <div className="ut-analysis-explainer"><p>Set each provider’s billing frequency, expected invoice date, and payment due day under Providers. Monthly, every-two-month, quarterly, and annual schedules are supported. Reviews remain visible until completed, with payment reminders for due invoices that have not been confirmed paid.</p><p>Days 29–31 use the last day of shorter months. A due day earlier than the invoice day falls in the following month. Unknown schedules stay blank. Confirm annual tax and license deadlines separately under All Properties.</p></div>
     </section>
     <section className="card ut-section"><div className="section-heading"><div><h2><Mail size={19} /> Email recipients</h2><p>Email delivery: setup later</p></div></div>
       <form className="ut-form" onSubmit={save}><p className="ut-form-intro">Save recipients now and add your coordinator later. Emails will start after the email service is connected.</p>
@@ -50,12 +54,11 @@ export default function UtilityReminderSettings({ api, mode, today }: {
         <div className="ut-form-actions"><button className="button primary" type="submit" disabled={busy}><Save size={16} /> Save recipients</button></div>
       </form>
     </section>
-    {report.expected ? <section className="card ut-section"><div className="section-heading"><div><h2>Spreadsheet import</h2><p>{report.source_filename}</p></div></div><div className="ut-analysis-explainer">
-      <p>{report.expected.accounts} utility providers · {report.expected.invoices} monthly records · {money(report.expected.amount_cents)} recorded across properties.</p>
-      <p>Imported January–November costs are partial and mix bills and payments. Missing months are not $0; payment status is unknown unless confirmed. Recorded dates may refer to a notice, service month, or payment.</p>
-      <p><strong>{report.expected.unassigned_records} records ({money(report.expected.unassigned_amount_cents)}) still need a property match.</strong> These amounts are excluded from property totals.</p>
-      {report.warnings?.map((note) => <p key={note}>{note}</p>)}
-      {report.unknown_provider_rows?.length ? <p>{report.unknown_provider_rows.length} utility rows have no identified provider. Confirm these services before adding their schedules.</p> : null}
-    </div>{report.unassigned_utility_records?.length ? <div className="ut-table-wrap"><table className="ut-table"><thead><tr><th>Source record</th><th>Provider / service</th><th>Recorded month</th><th>Amount</th></tr></thead><tbody>{report.unassigned_utility_records.map((row) => <tr key={row.record_id}><td>{row.record_id}<small>Records row {row.source_row}</small></td><td>{row.provider}<small>{row.category}</small></td><td>{row.month}</td><td>{money(row.amount_cents)}</td></tr>)}</tbody></table></div> : null}</section> : null}
+    <section className="card ut-section"><div className="section-heading"><div><h2>Property cost coverage</h2><p>{report.source_filename || "Current property cost records"}</p></div></div><div className="ut-analysis-explainer">
+      <p>{accountCount} property service accounts · {invoiceCount} recorded monthly invoices · {annualPlanCount} annual planning entries. Annual rate equivalents and quotes are kept outside actual expense totals.</p>
+      <p>Imported history may mix bill notices, service periods, and payments. Missing amounts stay unknown; a recorded amount does not establish payment. Use Monthly costs for actual history and Annual costs for planning.</p>
+      <p><strong>{unassigned.length} source records ({money(unassignedCents)}) currently need a property match.</strong> This live count updates after assignments; those charges remain excluded from property totals.</p>
+      {onOpenUnassigned ? <p><button type="button" className="text-button" onClick={onOpenUnassigned}>Review unassigned charges</button></p> : null}
+    </div>{report.expected ? <details className="ut-import-history"><summary>Original utility import snapshot</summary><p>{report.expected.accounts} utility providers · {report.expected.invoices} historical monthly records · {money(report.expected.amount_cents)} documented utility costs. Additional services are now included in the broader Property costs dashboard.</p></details> : null}</section>
   </div>;
 }

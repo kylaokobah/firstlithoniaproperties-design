@@ -1,0 +1,50 @@
+import type { Obligation } from "./portfolio-types";
+import type { UtilityCategory } from "./utilities-types";
+
+export type AnnualCostBasis = "rate" | "quote" | "included_elsewhere" | "unknown";
+export type AnnualFundingMethod = "direct" | "mortgage_escrow" | "included_elsewhere" | "unknown";
+export type AnnualCostPlan = {
+  id: string;
+  property_id: string;
+  year: number;
+  title: string;
+  category: UtilityCategory;
+  provider: string;
+  amount_per_occurrence: number | null;
+  occurrences_per_year: number | null;
+  cost_basis: AnnualCostBasis;
+  funding_method: AnnualFundingMethod;
+  notes: string;
+  active: boolean;
+  source_label: string | null;
+  source_sheet: string | null;
+  source_cell: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type UnassignedCostEntry = {
+  id: string;
+  provider: string;
+  service_name: string;
+  category: UtilityCategory;
+  source_group: string;
+  bookkeeping_month: string;
+  amount: number;
+  source_date: string | null;
+  source_basis: string;
+  source_record_id: string;
+  notes: string;
+  source_label: string | null;
+  source_sheet: string | null;
+  source_cell: string | null;
+  assigned_invoice_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type OperatingCostData = {
+  annual_plans: AnnualCostPlan[];
+  unassigned_entries: UnassignedCostEntry[];
+  obligations: Obligation[];
+  coverage: unknown[];
+  import_summary?: Record<string, unknown>;
+};
