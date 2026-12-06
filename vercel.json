@@ -15,7 +15,7 @@
     "communication-drafts": {
       "schedule": "0 * * * *",
       "timezone": "UTC",
-      "jitter": 30,
+      "jitter": 15,
       "function": "api/communication-drafts"
     },
     "calendar-sync": {
