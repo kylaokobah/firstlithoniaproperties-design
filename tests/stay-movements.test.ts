@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { propertyToday, stayMovements } from "../lib/stay-movements";
+import {
+  propertyToday,
+  stayMovements,
+  stayMovementsOnDate,
+} from "../lib/stay-movements";
 import type { Reservation } from "../lib/types";
 
 const stay = (
@@ -131,4 +135,28 @@ test("no guest movements yields empty arrivals and checkouts", () => {
     stayMovements([stay({ id: "owner", channel: "owner" })], "2026-12-05"),
     { arrivals: [], checkouts: [] },
   );
+});
+
+test("a chosen date shows all exact-day arrivals and checkouts, not the seven-day preview", () => {
+  const reservations = [
+    ...["room-1", "room-2", "room-3", "room-4", "room-5"].map((unit_id) =>
+      stay({ id: `arrive-${unit_id}`, unit_id, check_in: "2027-01-03", check_out: "2027-01-05" }),
+    ),
+    stay({ id: "leave-today", check_in: "2026-12-30", check_out: "2027-01-03" }),
+    stay({ id: "arrive-tomorrow", check_in: "2027-01-04", check_out: "2027-01-06" }),
+    stay({ id: "arrived-yesterday", check_in: "2027-01-02", check_out: "2027-01-05" }),
+    stay({ id: "leave-tomorrow", check_in: "2027-01-01", check_out: "2027-01-04" }),
+    stay({ id: "cancelled-arrival", check_in: "2027-01-03", check_out: "2027-01-05", status: "cancelled" }),
+    stay({ id: "owner-checkout", check_in: "2027-01-01", check_out: "2027-01-03", channel: "owner" }),
+  ];
+  const original = structuredClone(reservations);
+  const movements = stayMovementsOnDate(reservations, "2027-01-03");
+  assert.deepEqual(movements.arrivals.map((r) => r.id), [
+    "arrive-room-1", "arrive-room-2", "arrive-room-3", "arrive-room-4", "arrive-room-5",
+  ]);
+  assert.deepEqual(movements.checkouts.map((r) => r.id), ["leave-today"]);
+  assert.deepEqual(reservations, original);
+  assert.deepEqual(stayMovementsOnDate(reservations, "2027-02-03"), {
+    arrivals: [], checkouts: [],
+  });
 });

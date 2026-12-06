@@ -3,6 +3,7 @@ import "./globals.css";
 import "./portfolio.css";
 import "./operations.css";
 import "./inspections.css";
+import "./utilities.css";
 import "./brand.css";
 export const metadata: Metadata = {
   title: "CoHost — Property management",

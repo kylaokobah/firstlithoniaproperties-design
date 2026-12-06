@@ -19,7 +19,11 @@ Create the runtime role through SQL with a generated private password and no adm
 
 The runtime role is a service identity, not a staff account. Every route still verifies the Better Auth session and either the configured owner email or an active inspector assignment. Inspectors receive only assigned inspections. Calendar subscription URLs remain token protected and reachable without a staff login; their opaque tokens and imported channel URLs are private credentials.
 
+Migration `011_utilities.sql` adds property utility accounts and monthly invoice history. Utility routes require the owner session; inspectors cannot read financial records. One invoice per account and billing month is enforced in PostgreSQL, and edits compare the timestamp originally loaded by the form to prevent lost updates. Account/property/month identities cannot be reassigned. Column-specific runtime grants preserve administrator-imported source provenance. Imported amounts do not imply receipt, review, or payment; those remain explicit invoice fields. Monthly reminders are derived read-only from account billing days, with short months clamped to their final day. PostgreSQL records `schedule_start_month` when recurrence is enabled, using the current Atlanta month; the browser cannot backdate it. Removing the invoice day or archiving the account clears that boundary. Re-enabling begins in the new current month, while uninterrupted schedules retain their original boundary so older missing reviews remain visible.
+
 Booking conflicts, property classification, calendar synchronization leases, renewal history, checklist validation, and evidence immutability remain PostgreSQL transaction/trigger rules. Keep these rules in the database when changing API routes. Do not replace their atomic functions with separate application queries.
+
+Migration `012_utility_preferences.sql` stores private reminder recipient preferences and the administrator-imported workbook reconciliation report. Owner routes can update recipients; runtime credentials cannot edit imported provenance. Dashboard reminders are active after provider dates are entered. Email delivery is deferred until a sending service and domain are configured; saving recipients does not send email.
 
 After migration, exercise these rules against PostgreSQL with:
 

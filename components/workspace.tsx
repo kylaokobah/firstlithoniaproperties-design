@@ -50,6 +50,7 @@ import {
   Layers3,
   Sparkles,
   ClipboardCheck,
+  Zap,
 } from "lucide-react";
 import {
   addDays,
@@ -82,6 +83,9 @@ const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
     </div>
   ),
 });
+const UtilitiesDashboard = dynamic(() => import("./utilities-dashboard"), {
+  loading: () => <div className="card empty" role="status">Opening utilities…</div>,
+});
 const OperationsDashboard = dynamic(() => import("./operations-dashboard"), {
   loading: () => (
     <div className="card empty" role="status">
@@ -111,6 +115,7 @@ type View =
   | "contacts"
   | "connections"
   | "portfolio"
+  | "utilities"
   | "operations"
   | "inspections"
   | "settings";
@@ -304,6 +309,7 @@ export default function Workspace({
   const [calendarMode, setCalendarMode] = useState<"timeline" | "list">(
     "timeline",
   );
+  const [utilityAttention, setUtilityAttention] = useState(0);
   const [today, setToday] = useState(propertyToday);
   useEffect(() => {
     const refreshDay = () => setToday(propertyToday());
@@ -340,6 +346,37 @@ export default function Workspace({
     },
     [configured],
   );
+  useEffect(() => {
+    setUtilityAttention(0);
+    if (
+      mode !== "live" || role !== "owner" || sessionPending || !accountId ||
+      !email || email.toLowerCase() !== session?.user.email?.toLowerCase()
+    ) return;
+    let active = true;
+    let running = false;
+    const refreshAttention = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const result = await api("/api/utilities/attention");
+        if (active && Number.isInteger(result.count) && result.count >= 0)
+          setUtilityAttention(result.count);
+      } catch {
+        // A background badge must not interrupt the active workspace.
+      } finally {
+        running = false;
+      }
+    };
+    void refreshAttention();
+    const interval = window.setInterval(() => void refreshAttention(), 60_000);
+    const onFocus = () => void refreshAttention();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [api, mode, role, sessionPending, accountId, email, session?.user.email]);
   const reload = useCallback(async () => {
     const result = await api("/api/state");
     setState(result);
@@ -838,6 +875,17 @@ export default function Workspace({
             >
               <Layers3 size={19} /> All Properties
             </button>
+            <button
+              className={view === "utilities" ? "active" : ""}
+              onClick={() => changeView("utilities")}
+            >
+              <Zap size={19} /> Utilities
+              {utilityAttention > 0 ? (
+                <span className="nav-count" aria-label={`${utilityAttention} utility items need attention`}>
+                  {utilityAttention}
+                </span>
+              ) : null}
+            </button>
           </nav>
         </div>
         <div className="sidebar-properties">
@@ -972,6 +1020,7 @@ export default function Workspace({
                     connections: "Channel sync",
                     settings: "Workspace settings",
                     portfolio: "All Properties",
+                    utilities: "Utilities",
                     operations: "Cleaning & laundry",
                     inspections: "Post-cleaning inspections",
                   }[view]
@@ -991,6 +1040,8 @@ export default function Workspace({
                     settings: "Make CoHost feel at home in your workflow.",
                     portfolio:
                       "Maintenance, taxes, and renewals across every property.",
+                    utilities:
+                      "Monthly utility costs, invoice reviews, and payment tracking for every property.",
                     operations:
                       "Know when the cleaner is coming and where your laundry is.",
                     inspections:
@@ -1756,6 +1807,15 @@ export default function Workspace({
               contacts={state.contacts}
               reservations={state.reservations}
               api={api}
+            />
+          )}
+          {view === "utilities" && (
+            <UtilitiesDashboard
+              mode={mode}
+              furnishedProperties={state.properties}
+              api={api}
+              today={today}
+              onAttentionCount={setUtilityAttention}
             />
           )}
           {view === "inspections" && (

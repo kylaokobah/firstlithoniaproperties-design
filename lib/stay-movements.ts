@@ -49,3 +49,22 @@ export function stayMovements(
       ),
   };
 }
+
+export function stayMovementsOnDate(
+  reservations: Reservation[],
+  selectedDate: string,
+): { arrivals: Reservation[]; checkouts: Reservation[] } {
+  const stays = reservations
+    .filter((r) => r.status === "confirmed" && r.channel !== "owner")
+    .sort(
+      (a, b) =>
+        a.property_id.localeCompare(b.property_id) ||
+        (a.unit_id || "").localeCompare(b.unit_id || "") ||
+        a.guest_name.localeCompare(b.guest_name) ||
+        a.id.localeCompare(b.id),
+    );
+  return {
+    arrivals: stays.filter((r) => r.check_in === selectedDate),
+    checkouts: stays.filter((r) => r.check_out === selectedDate),
+  };
+}

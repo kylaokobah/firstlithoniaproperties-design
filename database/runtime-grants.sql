@@ -1,6 +1,18 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
+grant select on public.utility_preferences to cohost_runtime;
+grant insert(workspace_id,email_recipients),update(email_recipients) on public.utility_preferences to cohost_runtime;
+-- Source labels/cell provenance are administrator-only imports. Runtime edits cannot rewrite them.
+grant select on public.utility_accounts,public.utility_invoices to cohost_runtime;
+grant insert(workspace_id,property_id,provider,name,category,invoice_day,payment_due_day,active,notes)
+ on public.utility_accounts to cohost_runtime;
+grant update(provider,name,category,invoice_day,payment_due_day,active,notes)
+ on public.utility_accounts to cohost_runtime;
+grant insert(workspace_id,property_id,account_id,billing_month,amount,invoice_received_date,due_date,reviewed_at,reviewed_by,payment_status,paid_date,notes)
+ on public.utility_invoices to cohost_runtime;
+grant update(amount,invoice_received_date,due_date,reviewed_at,reviewed_by,payment_status,paid_date,notes)
+ on public.utility_invoices to cohost_runtime;
 grant select on public.workspaces,public.properties,public.units,public.contacts,public.feeds,
  public.reservations,public.property_services,public.property_obligations,public.laundry_loads,
  public.cleaning_visits,public.inspector_members,public.property_inspections,
