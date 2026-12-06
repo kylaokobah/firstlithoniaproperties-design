@@ -1,6 +1,27 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
+-- Communication delivery state, enrollment snapshots and attribution are written only by the transactional action.
+grant select on public.communication_settings,public.sales_contacts,public.sales_templates,
+ public.sales_enrollments,public.sales_messages,public.sales_replies,public.property_knowledge,
+ public.guest_response_drafts,public.communication_resources to cohost_runtime;
+grant update(company_name,sender_name,sender_email,phone,website,postal_address,brand_tone,signature,
+ company_facts,guest_rules,cadence,reply_target,positive_target,opportunity_target)
+ on public.communication_settings to cohost_runtime;
+grant insert(workspace_id,first_name,last_name,email,company,role,audience,relationship,status,stage,source,notes,outreach_approved),
+ update(first_name,last_name,email,company,role,audience,relationship,status,stage,source,notes,outreach_approved)
+ on public.sales_contacts to cohost_runtime;
+grant insert(workspace_id,name,audience,kind,subject,body,resource_url,resource_label,attachment_id,active,approved),
+ update(name,audience,kind,subject,body,resource_url,resource_label,attachment_id,active,approved)
+ on public.sales_templates to cohost_runtime;
+grant update(subject,body) on public.sales_messages to cohost_runtime;
+grant insert(workspace_id,property_id,facts,policies,escalation,confirmed),update(facts,policies,escalation,confirmed)
+ on public.property_knowledge to cohost_runtime;
+grant insert(workspace_id,property_id,audience,issue,incoming_message,context,subject,body,verification_notes,missing_facts,recommended_action,model),
+ update(subject,body) on public.guest_response_drafts to cohost_runtime;
+grant insert(id,workspace_id,filename,content_type,size_bytes,blob_pathname,active,status),
+ update(status,uploaded_at,active) on public.communication_resources to cohost_runtime;
+grant execute on function public.communications_action(uuid,text,jsonb),public.claim_communication_generation(uuid) to cohost_runtime;
 grant select on public.annual_cost_plans,public.unassigned_cost_entries to cohost_runtime;
 grant insert(workspace_id,property_id,year,title,category,provider,amount_per_occurrence,occurrences_per_year,cost_basis,funding_method,notes,active),
  update(title,category,provider,amount_per_occurrence,occurrences_per_year,cost_basis,funding_method,notes,active) on public.annual_cost_plans to cohost_runtime;

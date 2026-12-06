@@ -2,12 +2,22 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "functions": {
+    "api/communication-drafts.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
     "api/calendar-sync.ts": {
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
+    "communication-drafts": {
+      "schedule": "0 * * * *",
+      "timezone": "UTC",
+      "jitter": 30,
+      "function": "api/communication-drafts"
+    },
     "calendar-sync": {
       "schedule": "*/15 * * * *",
       "timezone": "UTC",

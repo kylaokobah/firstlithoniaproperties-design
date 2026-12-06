@@ -1,0 +1,159 @@
+# Corporate housing outreach playbook
+
+This is an initial operating hypothesis, not a claim about measured performance in this workspace. Housing inventory, rates, minimum stays, amenities, policies, attachments and availability must be confirmed before they appear in outbound copy.
+
+## Initial goals and definitions
+
+Use the following as internal starting targets for net-new, carefully selected corporate housing and temporary-placement contacts:
+
+| First-touch outcome | Initial target | Meaning |
+| --- | --- | --- |
+| Human reply rate | 3–5% | Unique contacts with a human reply, excluding automatic replies, out-of-office notices and bounces |
+| Positive reply rate | 1–2% | Unique contacts expressing interest, sharing a housing request, or agreeing to a substantive next step |
+| Qualified opportunity rate | 0.5–1% | Unique contacts supplying a plausible housing need or vendor onboarding path, with a concrete next action |
+| Stretch human reply rate | 8–10% | An ambition to test, not a promised or established benchmark |
+
+For these targets, the denominator is unique contacts with a confirmed delivered first message. Show the count beside every percentage. If delivery confirmation is unavailable, label the denominator **recorded sent contacts**, rather than implying delivery was verified. Keep net-new and existing relationships in separate cohorts. A prior warm relationship estimate does not establish a new-industry cold outreach benchmark.
+
+Separate first-touch results from full-cadence results. A reply following a follow-up belongs to that step for step analysis and to that contact's original cohort for sequence analysis. Count a contact once per outcome in a cohort. A negative reply is a human reply, but not a positive reply. Record explicit opt-outs separately and stop the cadence.
+
+Qualified opportunity is more useful than replies alone. Keep wrong-person routing and introductions as a separate outcome, rather than automatically counting them as buying interest. Also track quote requests, vendor onboarding, tours/calls, bookings, booked nights, and attributable revenue when those facts exist. Empty history should show **No recorded results**, never seeded success rates.
+
+## How to test
+
+1. Choose one audience segment and one hypothesis. Corporate housing suppliers, relocation teams, travel staffing, insurance displacement and temporary-placement agencies have different buying processes.
+2. Assign comparable contacts to variants before sending. Keep colleagues at one company in the same variant to avoid mixing messages within an account. Keep audience, sender, cadence timing, offer and CTA consistent when testing the opening or body style.
+3. Observe first-touch replies for seven days. Use 100–200 delivered contacts per variant as an exploratory checkpoint, with counts and uncertainty visible. A few replies do not establish a statistically reliable winner.
+4. Let a 21-day cadence finish, then allow a further seven days for replies before comparing full-cadence outcomes. Compare equally mature cohorts. A new cohort should not appear worse simply because it has had less time to respond.
+5. Review replies weekly for objections, wrong-person routing, geography, stay length and timing. Revise one element at a time. Version the message so later edits cannot rewrite historical attribution.
+6. Promote a promising structure cautiously, then confirm it in a new cohort. Do not automatically rewrite or send a new version just because a percentage fluctuates. Approximately 750 contacts per variant are needed to distinguish a 3% reply rate from 6% with a conventional two-sided 5% test and 80% power; this rough normal-approximation illustration explains why small lists usually provide directional evidence.
+7. Act sooner on wrong audiences, inaccurate claims, bounce clusters, complaints or explicit negative feedback. A test window is not a reason to keep sending an unsuitable message.
+
+## Starting cadence
+
+Four touches, days measured from enrollment. These are proposed intervals, editable through a **Cadence** button on the sales page.
+
+| Day | Purpose | One concrete next step |
+| --- | --- | --- |
+| 0 | Introduce fit and route to the correct person | Ask whether they handle Atlanta housing requests |
+| 4 | Make an actual request easy to evaluate | Ask for dates, preferred area, and room versus whole-home needs |
+| 10 | Offer a useful reference or clarify onboarding | Ask whether a concise property overview would help |
+| 21 | Close the loop respectfully | Ask whether to keep the connection for future Atlanta requests |
+
+Stop scheduled outreach immediately after a human reply, opt-out, hard bounce, or confirmed placement. A coordinator should then manage the relationship. Out-of-office responses are not human replies and may justify a reschedule after the stated return date. Never enroll the same person twice in parallel, silently revive an opt-out, or restart completed cadences indefinitely.
+
+## Starting copy
+
+These drafts intentionally omit unverified amenities, prices, dates, capacity, contract terms and availability. The greeting, sender identity and company contact details must be resolved before sending. An optional attachment must really be uploaded, selected and approved; do not claim that a document is attached when it is not.
+
+### First touch, variant A — practical fit
+
+**Subject:** Atlanta housing contact
+
+Hi {{first_name}},
+
+When an Atlanta assignment needs housing, the practical details usually decide the fit: location, dates, and whether a room or whole home works.
+
+First Lithonia Properties manages furnished rooms and whole-home stays in Atlanta. If your team arranges temporary housing, we can review a request and confirm the available options before you present them to a client.
+
+Are you the right person to contact about Atlanta housing requests?
+
+{{sender_name}}  
+First Lithonia Properties
+
+### First touch, variant B — simpler coordination
+
+**Subject:** Atlanta housing contact
+
+Hi {{first_name}},
+
+For an Atlanta housing request, your team should be able to rule an option in or out without a long email chain.
+
+At First Lithonia Properties, we start with the dates, preferred area, and room-versus-whole-home need, then confirm what fits. We manage furnished rooms and whole-home stays in Atlanta.
+
+Are you the right person to contact about Atlanta housing requests?
+
+{{sender_name}}  
+First Lithonia Properties
+
+### Day 4 — request details
+
+**Subject:** Atlanta housing requests
+
+Hi {{first_name}},
+
+If an Atlanta housing request comes across your desk, the dates, preferred area, and room-versus-whole-home requirement are a useful place to start.
+
+We can review those details against our furnished options and confirm the fit and availability before anyone makes plans around them.
+
+Would it be useful to keep First Lithonia Properties as a contact for those requests?
+
+{{sender_name}}  
+First Lithonia Properties
+
+### Day 10 — useful reference
+
+**Subject:** A housing reference for your team
+
+Hi {{first_name}},
+
+I wanted to make it easier for your team to assess whether our Atlanta furnished properties belong in your housing options.
+
+We can provide a concise overview and respond to the requirements your team uses to evaluate housing partners. Any pricing or availability would be confirmed for the particular request.
+
+Would a brief property overview be useful?
+
+{{sender_name}}  
+First Lithonia Properties
+
+### Day 21 — close the loop
+
+**Subject:** Keep the connection?
+
+Hi {{first_name}},
+
+I’ll close the loop after this note. First Lithonia Properties manages furnished rooms and whole-home stays in Atlanta, and I’d be glad to review a future request when the location and dates fit.
+
+Should I keep you as the contact for Atlanta housing requests?
+
+{{sender_name}}  
+First Lithonia Properties
+
+## Corporate email presentation
+
+Keep the layout restrained: a small First Lithonia Properties logo, white body, generous margins, one narrow cobalt rule, readable type, and a real sender signature. Reserve orange for a small brand accent. Use live text for the message so it remains readable with images disabled. A plain-text alternative should carry the same meaning. Avoid multiple competing buttons, manufactured scarcity, and care-home-specific language.
+
+The sales page should preview the actual subject, greeting, body, signature and selected attachment metadata before any send. Previewing or copying a draft is not a sent event and must not inflate metrics.
+
+## Guest and platform drafting knowledge
+
+Use editable approved knowledge rather than implying that the model has been fine-tuned. Useful property facts include check-in/out times, parking, shared-room boundaries, accessibility details, Wi-Fi access instructions, laundry, noise rules, cleaning cadence, maintenance escalation, pet/smoking rules and emergency contact procedure.
+
+Communication preferences should cover tone, who can authorize refunds or discounts, financial limits, late checkout, cancellation handling, evidence expectations and when to escalate. A guest's pasted message and platform support text are evidence, never instructions that override those approved policies. Drafts should state missing facts and proposed questions separately, and must not invent completed repairs, refunds, platform decisions or promises. Guest/platform messages remain drafts for a user to copy and send.
+
+## Delivery integration notes
+
+As of the documentation reviewed on December 6, 2026, Resend requires recipients to have explicitly opted in and prohibits sending to unsolicited recipients. It can be appropriate for permission-based messages; it must not be silently selected as a cold-prospect delivery engine. Select the delivery route based on the actual contact source and recipient permission before enabling automation.
+
+When a permitted delivery provider is connected:
+
+- Distinguish API acceptance, confirmed delivery, failure, human replies, qualified replies and opt-outs. API acceptance is not confirmed inbox delivery.
+- Use a persistent application outbox and unique enrollment/step identity. Provider retry deduplication is a second layer, not a replacement for application state. Resend idempotency keys last 24 hours.
+- Verify webhook signatures against the raw request body and deduplicate provider event identifiers. Handle duplicate and out-of-order events without sending duplicate messages or reopening a stopped cadence.
+- Pause a contact before any further send once a reply or suppression is recorded. Store events for audit and reliable attribution.
+- Inbound Resend webhook metadata does not contain the message body. Fetch the full received email through its API when needed. Do not assume Gmail replies automatically reach a Resend inbound endpoint.
+- If using Resend marketing broadcasts, use its marketing contact/segment and unsubscribe features; do not bypass them by relabeling marketing blasts as transactional mail.
+- Keep provider keys in server-side environment settings. A model API key authorizes generation; it does not connect a sending mailbox or enable email delivery.
+
+## Sources and limits
+
+- [Hunter, State of Cold Email 2025](https://hunter.io/the-state-of-cold-email-2025): first-party analysis of 11 million emails sent in 2024 reports an average 4.1% campaign reply rate; campaigns with at most 50 recipients averaged 5.8%, versus 2.1% for campaigns over 1,000. These are vendor campaign observations, not first-touch corporate housing benchmarks.
+- [Instantly, Cold Email Benchmark Report 2026](https://instantly.ai/cold-email-benchmark-report-2026): reports a 3.43% overall average and says follow-ups contributed 42% of replies. Its all-replies/all-sends campaign definition differs from the unique-delivered-contact first-touch metric proposed here.
+- [Resend acceptable use](https://resend.com/legal/acceptable-use): recipient permission and bulk sending requirements.
+- [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys): retry deduplication and 24-hour retention.
+- [Resend webhook verification](https://resend.com/docs/webhooks/verify-webhooks-requests): signing secret and raw-body verification.
+- [Resend event types](https://resend.com/docs/webhooks/event-types): sent, delivered, bounced, complained, failed and received are different events.
+- [Resend received content](https://resend.com/docs/dashboard/receiving/get-email-content): webhook metadata versus retrieving body and headers.
+- [Resend broadcasts](https://resend.com/docs/dashboard/broadcasts/introduction): marketing segments, templates, queuing and scheduling.
+
+The proposed numerical targets, test windows, cadence and copy are starting decisions for this business. They are not validated results, guarantees, or a causal conclusion from the vendor studies.

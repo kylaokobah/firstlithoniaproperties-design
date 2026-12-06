@@ -1,0 +1,55 @@
+import { authorize } from "@/lib/server/db";
+import { body, failure, HttpError, json, optionalUuid, text, uuid } from "@/lib/server/http";
+import { communicationRows, communicationsSettings, createGuestDraft, ensureCommunications } from "@/lib/server/communications";
+import { portfolioRows } from "@/lib/server/portfolio";
+import { communicationModel, generateCommunicationDraft } from "@/lib/server/communication-ai";
+import { guestDraftPrompt, salesDraftPrompt } from "@/lib/communication-prompts";
+import type { CommunicationsSettings, PropertyKnowledge, SalesContact, SalesTemplate, SalesMessage } from "@/lib/communications-types";
+import type { PortfolioProperty } from "@/lib/portfolio-types";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+export async function POST(req: Request) {
+  try {
+    const { db, workspaceId } = await authorize(req);
+    const input = await body(req);
+    const allowed = ["mode", "contact_id", "template_id", "message_id", "property_id", "audience", "issue", "incoming_message", "context", "instructions", "current_subject", "current_body"];
+    if (Object.keys(input).some(k => !allowed.includes(k)) || !["sales", "guest"].includes(String(input.mode))) throw new HttpError(400, "Choose a sales or guest response draft.");
+    const instructions = text(input.instructions ?? "", "draft instructions", 3000);
+    if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new HttpError(503, "Claude is not connected. Add ANTHROPIC_API_KEY privately in Vercel and redeploy. Keep your key out of chat and browser fields.");
+    await ensureCommunications(db, workspaceId);
+    const [settings, properties, knowledge] = await Promise.all([communicationsSettings(db, workspaceId), portfolioRows(db, workspaceId, "properties"), communicationRows(db, workspaceId, "property_knowledge")]);
+    const ctx = { settings: settings as CommunicationsSettings, properties: properties as PortfolioProperty[], knowledge: knowledge as PropertyKnowledge[] };
+    let prompt: string;
+    let guest: { property_id: string | null; audience: string; issue: string; incoming_message: string; context: string; instructions: string } | undefined;
+    if (input.mode === "guest") {
+      const propertyId = optionalUuid(input.property_id, "property");
+      if (propertyId && !properties.some(p => p.id === propertyId)) throw new HttpError(404, "Property not found.");
+      const audience = text(input.audience ?? "guest", "recipient", 30);
+      if (!["guest", "airbnb_support", "vrbo_support", "other"].includes(audience)) throw new HttpError(400, "Choose the recipient for this response.");
+      guest = { property_id: propertyId, audience, issue: text(input.issue, "issue", 200, true), incoming_message: text(input.incoming_message, "incoming message", 8000, true), context: text(input.context ?? "", "case context", 4000), instructions };
+      prompt = guestDraftPrompt(ctx, guest);
+    } else {
+      async function record<T>(table: "sales_contacts" | "sales_templates" | "sales_messages", id: unknown) {
+        if (!id) return undefined;
+        const { data, error } = await db.from(table).select("*").eq("workspace_id", workspaceId).eq("id", uuid(id)).maybeSingle();
+        if (error || !data) throw new HttpError(404, "Sales record not found. Refresh and try again.");
+        return data as T;
+      }
+      const message = await record<SalesMessage>("sales_messages", input.message_id);
+      const contact = await record<SalesContact>("sales_contacts", input.contact_id || message?.contact_id);
+      if (message && contact?.id !== message.contact_id) throw new HttpError(400, "Choose the contact belonging to this draft.");
+      const template = await record<SalesTemplate>("sales_templates", input.template_id || message?.template_id);
+      prompt = salesDraftPrompt(ctx, { contact, template, message, instructions, ...(input.current_subject !== undefined ? { current_subject: text(input.current_subject, "current subject", 240) } : {}), ...(input.current_body !== undefined ? { current_body: text(input.current_body, "current email text", 16000) } : {}) });
+    }
+    const claim = await db.rpc("claim_communication_generation", { p_workspace: workspaceId });
+    if (claim.error) throw new HttpError(503, "AI draft metering could not be checked. Complete the communications migration.");
+    if (!claim.data) throw new HttpError(429, "This workspace has reached 30 AI drafts this hour. Try again next hour.");
+    const draft = await generateCommunicationDraft(prompt);
+    if (guest) {
+      const guestDraft = await createGuestDraft(db, workspaceId, { property_id: guest.property_id, audience: guest.audience, issue: guest.issue, incoming_message: guest.incoming_message, context: guest.context, subject: draft.subject, body: draft.body, verification_notes: draft.checks, missing_facts: draft.questions, recommended_action: draft.recommended_action, model: communicationModel() });
+      return json({ draft, guest_draft: guestDraft });
+    }
+    return json({ draft });
+  } catch (error) { return failure(error); }
+}

@@ -84,6 +84,9 @@ const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
   ),
 });
 const ListingLinksDialog = dynamic(() => import("./listing-links-dialog"));
+const CommunicationsDashboard = dynamic(() => import("./communications-dashboard"), {
+  loading: () => <div className="card empty" role="status">Opening communications…</div>,
+});
 const UtilitiesDashboard = dynamic(() => import("./utilities-dashboard"), {
   loading: () => <div className="card empty" role="status">Opening property costs…</div>,
 });
@@ -117,6 +120,7 @@ type View =
   | "connections"
   | "portfolio"
   | "utilities"
+  | "communications"
   | "operations"
   | "inspections"
   | "settings";
@@ -141,6 +145,7 @@ const nav = [
   { id: "operations", label: "Cleaning & laundry", icon: Sparkles },
   { id: "inspections", label: "Inspections", icon: ClipboardCheck },
   { id: "contacts", label: "Contacts", icon: Users },
+  { id: "communications", label: "Communications", icon: Mail },
   { id: "connections", label: "Channel sync", icon: RefreshCw },
 ] as const;
 const blank: State = {
@@ -964,6 +969,8 @@ export default function Workspace({
                 ? "Channel sync"
                 : view === "portfolio"
                   ? "All Properties"
+                  : view === "utilities"
+                    ? "Property costs"
                   : view === "operations"
                     ? "Cleaning & laundry"
                     : view === "inspections"
@@ -1023,6 +1030,7 @@ export default function Workspace({
                     settings: "Workspace settings",
                     portfolio: "All Properties",
                     utilities: "Property costs",
+                    communications: "Communications",
                     operations: "Cleaning & laundry",
                     inspections: "Post-cleaning inspections",
                   }[view]
@@ -1044,6 +1052,8 @@ export default function Workspace({
                       "Maintenance, taxes, and renewals across every property.",
                     utilities:
                       "Utilities, services, annual planning, and recorded costs for every property.",
+                    communications:
+                      "Build housing relationships. Respond with confidence. Keep your voice.",
                     operations:
                       "Know when the cleaner is coming and where your laundry is.",
                     inspections:
@@ -1834,6 +1844,7 @@ export default function Workspace({
               onOpenPortfolio={() => changeView("portfolio")}
             />
           )}
+          {view === "communications" && <CommunicationsDashboard mode={mode} api={api} />}
           {view === "inspections" && (
             <InspectionsDashboard
               mode={mode}

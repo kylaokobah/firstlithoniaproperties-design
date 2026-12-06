@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" role="img" aria-labelledby="title desc">
+  <title id="title">First Lithonia Properties</title>
+  <desc id="desc">A cobalt architectural doorway with an orange rising corner, beside the First Lithonia Properties wordmark.</desc>
+  <g fill="none" stroke="#004AAD" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M28 140V65L88 30l60 35v75H28Z"/>
+    <path d="M58 140V89h28v51M112 83v30"/>
+  </g>
+  <path d="M105 31h43v43" fill="none" stroke="#FF751F" stroke-width="10"/>
+  <g fill="#10243A" font-family="Arial,Helvetica,sans-serif">
+    <text x="186" y="87" font-size="48" font-weight="700" letter-spacing="1">FIRST LITHONIA</text>
+    <text x="189" y="126" font-size="27" font-weight="400" letter-spacing="10">PROPERTIES</text>
+  </g>
+</svg>

@@ -29,6 +29,10 @@ Migration `013_listing_links.sql` stores public Airbnb and Vrbo posting URLs sep
 
 Migration `014_operating_costs.sql` expands the existing invoice ledger to operating expense categories and monthly, two-month, quarterly, annual, and one-off billing cadences. Annual rate plans are stored separately from actual invoices, with explicit quote and funding classifications; mortgage escrow is excluded from a separate reserve calculation. Imported unassigned source expenses remain read-only. An owner-confirmed allocation uses one transaction and compares both source versions and the target invoices shown in the preview, preserving source history and resetting review/payment confirmation. Annual planning figures and tax/license reminders are never added to actual spending totals.
 
+Migration `015_communications.sql` adds owner-only sales contacts, approved versioned templates, frozen cadence/recipient snapshots, actual-send/reply records, property playbooks, guest response drafts, and private outreach attachments. Sales contacts are separate from operational vendors. PostgreSQL serializes enrollment/preparation/outcome changes, stops future messages after a human reply or suppression, and keeps every draft separate from a sent event. Existing enrollments retain their original approved copy and recipient cohort when templates or contacts change. A private hourly Vercel Schedule prepares due drafts; it has no email transport or AI calls. Sending and mailbox reply synchronization remain unconnected until separately configured.
+
+Migration `016_communications_ai_limits.sql` limits Claude generation to 30 requests per workspace per hour through an atomic database claim. Keys remain server-only environment variables. Generation reads confirmed company/property context and creates reviewed drafts; it never approves refunds or sends messages. Private PDF/PNG/JPEG outreach files use scoped signed uploads, verified bytes and owner-authenticated downloads. Copying formatted email does not attach the file to an external composer.
+
 After migration, exercise these rules against PostgreSQL with:
 
 ```sh
