@@ -1,15 +1,42 @@
 "use client";
 
-import { BarChart3, FlaskConical, Info } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { BarChart3, FlaskConical, Info, Sparkles } from "lucide-react";
 import type { CommunicationsData } from "@/lib/communications-types";
 import { outreachMetrics, outreachPerformanceRows, outreachPercent } from "@/lib/communications-analytics";
 
-export default function CommunicationsAnalytics({ data }: { data: CommunicationsData }) {
+type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
+type AnalysisReport = {
+  subject: string; body: string; checks: string[]; questions: string[]; recommended_action: string;
+  generated_at: string; sample: { recorded_contacts: number; confirmed_messages: number; recorded_replies: number } | null;
+};
+
+export default function CommunicationsAnalytics({ data, api, onOpenSettings }: { data: CommunicationsData; api: Api; onOpenSettings?: () => void }) {
+  const [instructions, setInstructions] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState<AnalysisReport | null>(null);
   const metrics = outreachMetrics(data.messages, data.replies, data.contacts);
   const first = outreachMetrics(data.messages.filter((message) => message.step_index === 0), data.replies, data.contacts);
   const groups = outreachPerformanceRows(data.messages, data.replies, data.contacts);
   const relationships = new Map(data.contacts.map((contact) => [contact.id, contact.relationship]));
   const cohorts = [{ label: "Net-new prospects", metrics: outreachMetrics(data.messages.filter((m) => (m.recipient_relationship ?? relationships.get(m.contact_id)) === "cold"), data.replies, data.contacts) }, { label: "Warm / existing clients", metrics: outreachMetrics(data.messages.filter((m) => ["warm", "client"].includes(m.recipient_relationship ?? relationships.get(m.contact_id) ?? "")), data.replies, data.contacts) }];
+  async function analyze(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy || !data.ai_configured) return;
+    setBusy(true); setError("");
+    try {
+      const result = await api("/api/communications/generate", "POST", { mode: "analysis", instructions });
+      if (!result.draft || typeof result.draft.body !== "string" || !result.draft.body.trim()) throw new Error("Claude’s analysis could not be read. Try again.");
+      const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+      const sample = result.sample && [result.sample.recorded_contacts, result.sample.confirmed_messages, result.sample.recorded_replies].every((value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0) ? result.sample : null;
+      setReport({
+        subject: typeof result.draft.subject === "string" ? result.draft.subject : "Outreach analysis",
+        body: result.draft.body, checks: strings(result.draft.checks), questions: strings(result.draft.questions),
+        recommended_action: typeof result.draft.recommended_action === "string" ? result.draft.recommended_action : "",
+        generated_at: new Date().toISOString(), sample,
+      });
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
   return <div className="cms-sales">
     <div className="cms-stats">
       <Metric label="Human reply rate" value={outreachPercent(metrics.reply_rate)} detail={`${metrics.human_replies} of ${metrics.contacts} unique confirmed-send contacts`} />
@@ -17,6 +44,24 @@ export default function CommunicationsAnalytics({ data }: { data: Communications
       <Metric label="Qualified opportunities" value={String(metrics.opportunities)} detail={`${outreachPercent(metrics.opportunity_rate)} of confirmed-send contacts`} />
       <Metric label="First-touch human replies" value={outreachPercent(first.reply_rate)} detail={`${first.human_replies} of ${first.contacts} first-touch contacts; replies to later steps excluded`} />
     </div>
+    <section className="cms-panel cms-ai-analysis">
+      <div className="cms-section-heading"><div><h2>Turn results into a better next email.</h2><p>Ask Claude to review your message structures, recorded responses, and the next experiment worth trying.</p></div><Sparkles size={21} /></div>
+      <form className="cms-form" onSubmit={analyze}>
+        <label>What should the analysis focus on?<textarea rows={3} maxLength={3000} value={instructions} onChange={(event) => setInstructions(event.target.value)} disabled={busy} placeholder="Example: compare our introduction variants, review why coordinators are not replying, and suggest one opening or call-to-action change to test." /></label>
+        {metrics.contacts === 0 ? <p className="cms-warning"><Info size={17} />No confirmed sends yet. Claude can review message structure and propose a test plan; response performance remains unmeasured.</p> : metrics.contacts < 100 ? <p className="cms-warning"><Info size={17} />Only {metrics.contacts} unique contacts have confirmed sends. Treat this analysis as directional test planning while the sample develops. A small sample cannot establish a winning email structure.</p> : <p className="cms-field-note">Sample size, audience mix, and reply timing affect comparisons. Claude will separate observed results from hypotheses and proposed tests.</p>}
+        <div className="cms-actions"><button type="submit" className="button primary" disabled={busy || !data.ai_configured}><Sparkles size={16} />{busy ? "Analyzing outreach…" : "Analyze outreach with Claude"}</button>{!data.ai_configured ? <span className="cms-field-note">Connect Claude to generate an analysis.{onOpenSettings ? <> <button type="button" className="cms-inline-link" onClick={onOpenSettings}>Open AI setup</button></> : null}</span> : <span className="cms-field-note">Recommendations are for review. Templates and cadence settings change only when you edit them.</span>}</div>
+        {error ? <p className="cms-error" role="alert">{error}</p> : null}
+      </form>
+      {report ? <article className="cms-ai-report" aria-label="Claude outreach analysis" aria-live="polite">
+        <div className="cms-row-meta"><span className="cms-badge outline">Claude analysis · dated snapshot</span><time dateTime={report.generated_at}>Generated {new Date(report.generated_at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} · Atlanta time</time></div>
+        <h3>{report.subject}</h3>
+        {report.sample ? <p className="cms-ai-sample">Source snapshot: {report.sample.recorded_contacts} contacts on record · {report.sample.confirmed_messages} confirmed messages · {report.sample.recorded_replies} recorded replies. Generate a fresh analysis after recording more activity.</p> : null}
+        <div className="cms-ai-report-body">{report.body}</div>
+        {report.recommended_action ? <div className="cms-ai-next"><strong>Recommended next action</strong><p>{report.recommended_action}</p></div> : null}
+        {report.checks.length ? <div className="cms-ai-review"><h4>Evidence & review checks</h4><ul>{report.checks.map((check, index) => <li key={index}>{check}</li>)}</ul></div> : null}
+        {report.questions.length ? <div className="cms-ai-review"><h4>Questions to improve the next test</h4><ul>{report.questions.map((question, index) => <li key={index}>{question}</li>)}</ul></div> : null}
+      </article> : null}
+    </section>
     <section className="cms-panel">
       <div className="cms-section-heading"><div><h2>What is moving the conversation forward?</h2><p>Compare assigned message variants and versions using recorded sends and replies.</p></div><BarChart3 size={21} /></div>
       <div className="cms-metric-definition">Denominator: unique contacts with a confirmed send in this cohort. Later contact-status changes do not remove historical sends or replies. Human replies exclude out-of-office messages. Positive includes qualified. Manual sends are entered by your team; delivery is verified only when a provider records it. No email-open estimates are used.</div>

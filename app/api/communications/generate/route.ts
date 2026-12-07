@@ -3,8 +3,8 @@ import { body, failure, HttpError, json, optionalUuid, text, uuid } from "@/lib/
 import { communicationRows, communicationsSettings, createGuestDraft, ensureCommunications } from "@/lib/server/communications";
 import { portfolioRows } from "@/lib/server/portfolio";
 import { communicationModel, generateCommunicationDraft } from "@/lib/server/communication-ai";
-import { guestDraftPrompt, salesDraftPrompt } from "@/lib/communication-prompts";
-import type { CommunicationsSettings, PropertyKnowledge, SalesContact, SalesTemplate, SalesMessage } from "@/lib/communications-types";
+import { guestDraftPrompt, salesDraftPrompt, outreachAnalysisPrompt } from "@/lib/communication-prompts";
+import type { CommunicationsSettings, PropertyKnowledge, SalesContact, SalesTemplate, SalesMessage, SalesReply } from "@/lib/communications-types";
 import type { PortfolioProperty } from "@/lib/portfolio-types";
 
 export const dynamic = "force-dynamic";
@@ -14,15 +14,20 @@ export async function POST(req: Request) {
     const { db, workspaceId } = await authorize(req);
     const input = await body(req);
     const allowed = ["mode", "contact_id", "template_id", "message_id", "property_id", "audience", "issue", "incoming_message", "context", "instructions", "current_subject", "current_body"];
-    if (Object.keys(input).some(k => !allowed.includes(k)) || !["sales", "guest"].includes(String(input.mode))) throw new HttpError(400, "Choose a sales or guest response draft.");
+    if (Object.keys(input).some(k => !allowed.includes(k)) || !["sales", "guest", "analysis"].includes(String(input.mode))) throw new HttpError(400, "Choose sales, guest response, or outreach analysis.");
     const instructions = text(input.instructions ?? "", "draft instructions", 3000);
     if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new HttpError(503, "Claude is not connected. Add ANTHROPIC_API_KEY privately in Vercel and redeploy. Keep your key out of chat and browser fields.");
     await ensureCommunications(db, workspaceId);
     const [settings, properties, knowledge] = await Promise.all([communicationsSettings(db, workspaceId), portfolioRows(db, workspaceId, "properties"), communicationRows(db, workspaceId, "property_knowledge")]);
     const ctx = { settings: settings as CommunicationsSettings, properties: properties as PortfolioProperty[], knowledge: knowledge as PropertyKnowledge[] };
     let prompt: string;
+    let analysisSample: {recorded_contacts:number;confirmed_messages:number;recorded_replies:number;reply_notes_sampled:number;template_groups_omitted:number}|undefined;
     let guest: { property_id: string | null; audience: string; issue: string; incoming_message: string; context: string; instructions: string } | undefined;
-    if (input.mode === "guest") {
+    if (input.mode === "analysis") {
+      const [contacts,messages,replies,templates]=await Promise.all([communicationRows(db,workspaceId,"sales_contacts"),communicationRows(db,workspaceId,"sales_messages"),communicationRows(db,workspaceId,"sales_replies"),communicationRows(db,workspaceId,"sales_templates")]);
+      const report=outreachAnalysisPrompt(ctx.settings,contacts as SalesContact[],messages as SalesMessage[],replies as SalesReply[],instructions,new Date(),templates as SalesTemplate[]);
+      prompt=report.prompt;analysisSample=report.sample;
+    } else if (input.mode === "guest") {
       const propertyId = optionalUuid(input.property_id, "property");
       if (propertyId && !properties.some(p => p.id === propertyId)) throw new HttpError(404, "Property not found.");
       const audience = text(input.audience ?? "guest", "recipient", 30);
@@ -46,6 +51,7 @@ export async function POST(req: Request) {
     if (claim.error) throw new HttpError(503, "AI draft metering could not be checked. Complete the communications migration.");
     if (!claim.data) throw new HttpError(429, "This workspace has reached 30 AI drafts this hour. Try again next hour.");
     const draft = await generateCommunicationDraft(prompt);
+    if (analysisSample) return json({draft,sample:analysisSample});
     if (guest) {
       const guestDraft = await createGuestDraft(db, workspaceId, { property_id: guest.property_id, audience: guest.audience, issue: guest.issue, incoming_message: guest.incoming_message, context: guest.context, subject: draft.subject, body: draft.body, verification_notes: draft.checks, missing_facts: draft.questions, recommended_action: draft.recommended_action, model: communicationModel() });
       return json({ draft, guest_draft: guestDraft });
