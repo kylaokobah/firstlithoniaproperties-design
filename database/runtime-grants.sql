@@ -1,6 +1,8 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
+grant select on public.monthly_cash_reports,public.monthly_cash_report_versions to cohost_runtime;
+grant execute on function public.save_monthly_cash_report(uuid,uuid,date,jsonb,timestamptz) to cohost_runtime;
 -- Communication delivery state, enrollment snapshots and attribution are written only by the transactional action.
 grant select on public.communication_settings,public.sales_contacts,public.sales_templates,
  public.sales_enrollments,public.sales_messages,public.sales_replies,public.property_knowledge,

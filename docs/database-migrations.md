@@ -33,6 +33,8 @@ Migration `015_communications.sql` adds owner-only sales contacts, approved vers
 
 Migration `016_communications_ai_limits.sql` limits Claude generation to 30 requests per workspace per hour through an atomic database claim. Keys remain server-only environment variables. Generation reads confirmed company/property context and creates reviewed drafts; it never approves refunds or sends messages. Private PDF/PNG/JPEG outreach files use scoped signed uploads, verified bytes and owner-authenticated downloads. Copying formatted email does not attach the file to an external composer.
 
+Migration `017_monthly_cash_reports.sql` adds private monthly property cash worksheets with individual income/refund entries and immutable report revisions. Only the transactional save function may write reports or append versions; runtime credentials cannot rewrite history. Income totals are derived from the individual ledger, source identities are property/workspace scoped, and saves check the loaded version. Cash movements, earned income, reserve transfers, owner support and unpaid obligations remain distinct. See `docs/monthly-cash-reporting.md` for calculation and completeness rules. PDF downloads require the owner session and an exact saved revision.
+
 After migration, exercise these rules against PostgreSQL with:
 
 ```sh

@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    "/api/monthly-cash-reports/*/pdf": [
+      "./public/brand/first-lithonia-properties.png",
+      "./public/fonts/poppins-pdf-400.ttf",
+      "./public/fonts/poppins-pdf-700.ttf",
+    ],
+  },
   async headers() {
     return [
       {

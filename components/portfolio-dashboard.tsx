@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -41,6 +42,8 @@ import type {
 import { createPortfolioDemo } from "@/lib/portfolio-demo";
 import { dueStatus, nextDueDate } from "@/lib/portfolio";
 import { addDays, iso, shortDate } from "@/lib/dates";
+
+const MonthlyCashReport = dynamic(() => import("./monthly-cash-report"));
 
 type View = "overview" | "properties" | "services" | "obligations" | "history";
 type Dialog =
@@ -300,6 +303,8 @@ export default function PortfolioDashboard({
   const [data, setData] = useState<PortfolioData | null>(null);
   const [view, setView] = useState<View>("overview");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [reportPropertyId, setReportPropertyId] = useState<string | null>(null);
+  const closeMonthlyReport = useCallback(() => setReportPropertyId(null), []);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1147,6 +1152,18 @@ export default function PortfolioDashboard({
                       obligations
                     </button>
                   </div>
+                  {property.rental_type === "furnished" ? (
+                    <button
+                      type="button"
+                      className="button po-monthly-report"
+                      aria-label={`Monthly report for ${property.name}`}
+                      onClick={() => setReportPropertyId(property.id)}
+                    >
+                      <FileText size={16} />
+                      Monthly report
+                      <ChevronRight size={15} />
+                    </button>
+                  ) : null}
                   {property.notes && (
                     <p className="po-property-note">{property.notes}</p>
                   )}
@@ -1573,6 +1590,15 @@ export default function PortfolioDashboard({
           onSubmit={completeObligation}
         />
       )}
+      {reportPropertyId ? (
+        <MonthlyCashReport
+          mode={mode}
+          properties={data.properties.filter((property) => property.rental_type === "furnished")}
+          initialPropertyId={reportPropertyId}
+          api={api}
+          onClose={closeMonthlyReport}
+        />
+      ) : null}
     </div>
   );
 }

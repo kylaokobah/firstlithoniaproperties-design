@@ -22,6 +22,7 @@ import {
   ClipboardList,
   Copy,
   DoorOpen,
+  FileText,
   Download,
   Ellipsis,
   Home,
@@ -84,6 +85,7 @@ const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
   ),
 });
 const ListingLinksDialog = dynamic(() => import("./listing-links-dialog"));
+const MonthlyCashReport = dynamic(() => import("./monthly-cash-report"));
 const CommunicationsDashboard = dynamic(() => import("./communications-dashboard"), {
   loading: () => <div className="card empty" role="status">Opening communications…</div>,
 });
@@ -131,6 +133,7 @@ type Modal =
   | { type: "property"; property: Property }
   | { type: "detail"; reservation: Reservation }
   | { type: "listing_links"; property: Property; unit: Unit | null }
+  | { type: "monthly_cash"; property: Property }
   | null;
 const channels: Record<Channel, string> = {
   airbnb: "Airbnb",
@@ -1415,7 +1418,7 @@ export default function Workspace({
                         }{" "}
                         current & upcoming stays
                       </span>
-                      <button
+                      <div className="property-report-actions"><button type="button" className="text-button" aria-label={`Monthly report for ${p.name}`} onClick={() => setModal({ type: "monthly_cash", property: p })}><FileText size={15} />Monthly report</button><button
                         className="text-button"
                         onClick={() => {
                           setPropertyFilter(p.id);
@@ -1423,7 +1426,7 @@ export default function Workspace({
                         }}
                       >
                         View calendar <ChevronRight size={15} />
-                      </button>
+                      </button></div>
                     </div>
                   </div>
                 </section>
@@ -1932,6 +1935,7 @@ export default function Workspace({
           onClose={close}
         />
       )}
+      {modal?.type === "monthly_cash" && <MonthlyCashReport mode={mode} properties={state.properties.map(property => ({...property, rental_type: "furnished" as const, county: "", state: "", notes: ""}))} initialPropertyId={modal.property.id} api={api} onClose={close} />}
       {modal?.type === "contact" && (
         <ContactForm
           state={state}

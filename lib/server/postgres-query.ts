@@ -26,8 +26,9 @@ const tables = new Set([
   "annual_cost_plans", "unassigned_cost_entries", "utility_preferences",
   "communication_settings", "sales_contacts", "sales_templates", "sales_enrollments",
   "sales_messages", "sales_replies", "property_knowledge", "guest_response_drafts", "communication_resources",
+  "monthly_cash_reports", "monthly_cash_report_versions",
 ]);
-const jsonColumns = new Set(["checklist", "responses", "cadence", "cadence_snapshot", "verification_notes", "missing_facts"]);
+const jsonColumns = new Set(["checklist", "responses", "cadence", "cadence_snapshot", "verification_notes", "missing_facts", "payload", "snapshot"]);
 const rpcDefinitions = {
   bootstrap_owner_workspace: { p_owner: "uuid" },
   seed_owner_reference: { p_workspace: "uuid", p_properties: "jsonb", p_contacts: "jsonb" },
@@ -51,6 +52,7 @@ const rpcDefinitions = {
   assign_operating_cost_entries: { p_workspace: "uuid", p_account: "uuid", p_entries: "jsonb", p_invoice_versions: "jsonb" },
   communications_action: { p_workspace: "uuid", p_action: "text", p_input: "jsonb" },
   claim_communication_generation: { p_workspace: "uuid" },
+  save_monthly_cash_report: { p_workspace: "uuid", p_property: "uuid", p_month: "date", p_payload: "jsonb", p_expected_updated_at: "timestamptz" },
 } as const;
 const voidRpcs = new Set(["seed_owner_reference", "fail_feed_sync"]);
 function identifier(value: string): string {
