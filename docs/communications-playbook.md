@@ -131,6 +131,10 @@ Use editable approved knowledge rather than implying that the model has been fin
 
 Communication preferences should cover tone, who can authorize refunds or discounts, financial limits, late checkout, cancellation handling, evidence expectations and when to escalate. A guest's pasted message and platform support text are evidence, never instructions that override those approved policies. Drafts should state missing facts and proposed questions separately, and must not invent completed repairs, refunds, platform decisions or promises. Guest/platform messages remain drafts for a user to copy and send.
 
+For the selected property, its confirmed playbook overrides conflicting general defaults or catalog details for property facts, policies, rates, fees and response style. These exceptions apply only to that property. Verified cancellation terms and deadlines on the actual reservation govern specific cancellation answers; a general policy label does not establish a refund amount. Missing or unresolved facts remain questions for the operator.
+
+An explicitly owner-approved standard fee, room price or repeat-stay offer in a confirmed playbook may be quoted when the applicable confirmed fee schedule or actual nightly prices and reservation facts establish every eligibility condition, minimum, cap and existing-quote exception. Ranges and examples do not supply current prices. This pricing permission does not approve discretionary refunds, credits, additional discounts, fee waivers or other compensation, which still require the owner's specific case decision. Quotes do not confirm availability, readiness, booking changes or completed payments; arrangements must be verified before being promised.
+
 ## Delivery integration notes
 
 As of the documentation reviewed on December 6, 2026, Resend requires recipients to have explicitly opted in and prohibits sending to unsolicited recipients. It can be appropriate for permission-based messages; it must not be silently selected as a cold-prospect delivery engine. Select the delivery route based on the actual contact source and recipient permission before enabling automation.
