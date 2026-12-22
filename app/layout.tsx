@@ -7,6 +7,7 @@ import "./utilities.css";
 import "./listing-links.css";
 import "./communications.css";
 import "./monthly-cash.css";
+import "./insurance.css";
 import "../components/communications-sales.css";
 import "./brand.css";
 export const metadata: Metadata = {

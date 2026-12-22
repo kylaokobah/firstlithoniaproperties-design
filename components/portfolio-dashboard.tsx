@@ -28,6 +28,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  ShieldCheck,
   Wallet,
   Wrench,
   X,
@@ -43,9 +44,11 @@ import { createPortfolioDemo } from "@/lib/portfolio-demo";
 import { dueStatus, nextDueDate } from "@/lib/portfolio";
 import { addDays, iso, shortDate } from "@/lib/dates";
 
+import InsuranceDashboard, {InsurancePortfolioAttention, useInsurancePortfolio} from "./insurance-dashboard";
+
 const MonthlyCashReport = dynamic(() => import("./monthly-cash-report"));
 
-type View = "overview" | "properties" | "services" | "obligations" | "history";
+type View = "overview" | "properties" | "services" | "obligations" | "insurance" | "history";
 type Dialog =
   | { kind: "property"; record?: PortfolioProperty }
   | { kind: "service"; record?: ServiceRecord }
@@ -93,6 +96,7 @@ const tabs = [
   { id: "properties", label: "Properties", icon: Home },
   { id: "services", label: "Service tracker", icon: Wrench },
   { id: "obligations", label: "Taxes & renewals", icon: FileCheck2 },
+  { id: "insurance", label: "Insurance", icon: ShieldCheck },
   { id: "history", label: "History", icon: History },
 ] as const;
 const currency = (amount: number | null) =>
@@ -302,6 +306,7 @@ export default function PortfolioDashboard({
 }: Props) {
   const [data, setData] = useState<PortfolioData | null>(null);
   const [view, setView] = useState<View>("overview");
+  const insurance = useInsurancePortfolio(mode, data?.properties || [], api, mode === "live" || Boolean(data));
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reportPropertyId, setReportPropertyId] = useState<string | null>(null);
   const closeMonthlyReport = useCallback(() => setReportPropertyId(null), []);
@@ -849,7 +854,7 @@ export default function PortfolioDashboard({
               <Plus size={17} />
               Add tax or renewal
             </ActionButton>
-          ) : view === "history" ? null : (
+          ) : view === "history" || view === "insurance" ? null : (
             <>
               <ActionButton onClick={() => open({ kind: "obligation" })}>
                 <Plus size={16} />
@@ -897,6 +902,7 @@ export default function PortfolioDashboard({
       )}
       {view === "overview" ? (
         <>
+          <InsurancePortfolioAttention store={insurance} onOpen={() => changeView("insurance")} />
           <div className="po-metrics">
             <Metric
               label="Properties"
@@ -1152,6 +1158,16 @@ export default function PortfolioDashboard({
                       obligations
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    className="button ins-property-entry"
+                    aria-label={`Insurance checks for ${property.name}`}
+                    onClick={() => {setPropertyFilter(property.id);changeView("insurance");}}
+                  >
+                    <ShieldCheck size={16} />
+                    Insurance checks
+                    <ChevronRight size={15} />
+                  </button>
                   {property.rental_type === "furnished" ? (
                     <button
                       type="button"
@@ -1177,6 +1193,9 @@ export default function PortfolioDashboard({
             </Empty>
           )}
         </section>
+      ) : null}
+      {view === "insurance" ? (
+        <InsuranceDashboard store={insurance} mode={mode} propertyFilter={propertyFilter} onPropertyFilter={setPropertyFilter} />
       ) : null}
       {view === "services" ? (
         <section className="card po-records-card">
@@ -1291,6 +1310,11 @@ export default function PortfolioDashboard({
             <span>Blank costs remain unknown until entered.</span>
           </div>
         </section>
+      ) : null}
+      {view === "obligations" ? (
+        <div className="ins-panel-guide">
+          <InsurancePortfolioAttention store={insurance} onOpen={() => changeView("insurance")} />
+        </div>
       ) : null}
       {view === "obligations" ? (
         <section className="card po-records-card">

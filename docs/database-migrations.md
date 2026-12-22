@@ -35,6 +35,8 @@ Migration `016_communications_ai_limits.sql` limits Claude generation to 30 requ
 
 Migration `017_monthly_cash_reports.sql` adds private monthly property cash worksheets with individual income/refund entries and immutable report revisions. Only the transactional save function may write reports or append versions; runtime credentials cannot rewrite history. Income totals are derived from the individual ledger, source identities are property/workspace scoped, and saves check the loaded version. Cash movements, earned income, reserve transfers, owner support and unpaid obligations remain distinct. See `docs/monthly-cash-reporting.md` for calculation and completeness rules. PDF downloads require the owner session and an exact saved revision.
 
+Migration `018_insurance_reviews.sql` adds property policy setup, mandatory annual coverage/date/premium reviews, immutable review snapshots, and separate owner acknowledgments of premium increases. Unknown dates or premiums remain incomplete; canceled, non-renewed, lapsed and expired policy records remain urgent. Runtime writes use scoped transactional functions and cannot rewrite review history. See `docs/insurance-reviews.md` for review and notification behavior.
+
 After migration, exercise these rules against PostgreSQL with:
 
 ```sh

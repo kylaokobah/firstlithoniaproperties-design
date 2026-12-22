@@ -27,6 +27,7 @@ const tables = new Set([
   "communication_settings", "sales_contacts", "sales_templates", "sales_enrollments",
   "sales_messages", "sales_replies", "property_knowledge", "guest_response_drafts", "communication_resources",
   "monthly_cash_reports", "monthly_cash_report_versions",
+  "property_insurance_policies", "insurance_policy_reviews",
 ]);
 const jsonColumns = new Set(["checklist", "responses", "cadence", "cadence_snapshot", "verification_notes", "missing_facts", "payload", "snapshot"]);
 const rpcDefinitions = {
@@ -53,6 +54,9 @@ const rpcDefinitions = {
   communications_action: { p_workspace: "uuid", p_action: "text", p_input: "jsonb" },
   claim_communication_generation: { p_workspace: "uuid" },
   save_monthly_cash_report: { p_workspace: "uuid", p_property: "uuid", p_month: "date", p_payload: "jsonb", p_expected_updated_at: "timestamptz" },
+  save_insurance_policy: { p_workspace: "uuid", p_id: "uuid", p_values: "jsonb", p_expected_updated_at: "timestamptz" },
+  complete_insurance_review: { p_workspace: "uuid", p_policy: "uuid", p_values: "jsonb", p_actor: "uuid", p_expected_updated_at: "timestamptz" },
+  acknowledge_insurance_increase: { p_workspace: "uuid", p_review: "uuid", p_actor: "uuid" },
 } as const;
 const voidRpcs = new Set(["seed_owner_reference", "fail_feed_sync"]);
 function identifier(value: string): string {
