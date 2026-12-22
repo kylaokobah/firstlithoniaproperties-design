@@ -365,7 +365,7 @@ export default function Workspace({
     let active = true;
     let running = false;
     const refreshAttention = async () => {
-      if (running) return;
+      if (document.visibilityState !== "visible" || running) return;
       running = true;
       try {
         const result = await api("/api/utilities/attention");
@@ -380,11 +380,16 @@ export default function Workspace({
     void refreshAttention();
     const interval = window.setInterval(() => void refreshAttention(), 60_000);
     const onFocus = () => void refreshAttention();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshAttention();
+    };
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [api, mode, role, sessionPending, accountId, email, session?.user.email]);
   const reload = useCallback(async () => {
