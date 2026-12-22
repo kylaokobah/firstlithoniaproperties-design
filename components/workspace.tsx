@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { authClient } from "@/lib/auth-client";
-import { calendarExportPath } from "@/lib/calendar-export";
+import { calendarConnectionSummary, calendarExportPath } from "@/lib/calendar-export";
 import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
@@ -566,12 +566,7 @@ export default function Workspace({
   const upcoming = [...filtered]
     .filter((r) => r.check_out > today)
     .sort((a, b) => a.check_in.localeCompare(b.check_in));
-  const staleFeeds = state.feeds.filter(
-    (f) =>
-      !f.last_success_at ||
-      f.error ||
-      Date.now() - Date.parse(f.last_success_at) > 30 * 60000,
-  );
+  const connectionSummary = calendarConnectionSummary(state.feeds);
   async function mutate(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -1160,13 +1155,7 @@ export default function Workspace({
                 <Stat
                   label="Channel connections"
                   value={`${state.feeds.filter((f) => f.enabled).length}`}
-                  detail={
-                    state.feeds.length
-                      ? staleFeeds.length
-                        ? `${staleFeeds.length} need a refresh`
-                        : "Recent imports available"
-                      : "Connect your listing calendars"
-                  }
+                  detail={state.feeds.length ? connectionSummary : "Connect your listing calendars"}
                   icon={<RefreshCw size={20} />}
                   color="blue"
                   onClick={() => changeView("connections")}
@@ -1315,9 +1304,7 @@ export default function Workspace({
                     <span className="platform-logo vrbo">V</span>
                     <span>Vrbo</span>
                     <span className="not-connected">
-                      {state.feeds.length
-                        ? `${state.feeds.length} connected`
-                        : "Not connected"}
+                      {connectionSummary}
                     </span>
                   </div>
                   <button
@@ -3096,6 +3083,8 @@ function FeedCard({
         >
           {!feed.enabled
             ? "Paused"
+            : feed.needs_reconnect
+              ? "Reconnect calendar"
             : feed.error
               ? "Import failed"
               : !feed.last_success_at
@@ -3106,9 +3095,11 @@ function FeedCard({
         </span>
       </div>
       <p className="feed-time">
-        {feed.last_success_at
+        {feed.needs_reconnect
+          ? "Add the platform's export calendar URL in Edit connection, then Refresh. Availability exports stay unavailable until a successful import."
+          : feed.last_success_at
           ? `Last successful import: ${new Date(feed.last_success_at).toLocaleString("en-US")}`
-          : "Refresh calendars to run the first import."}
+          : "Refresh calendars to run the first import. Availability exports stay unavailable until it succeeds."}
       </p>
       {feed.error && <p className="form-error">{feed.error}</p>}
       <div className="feed-controls" style={{ flexWrap: "wrap", rowGap: 8 }}>

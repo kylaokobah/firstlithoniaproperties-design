@@ -45,6 +45,7 @@ export type Feed = {
   export_token: string;
   enabled: boolean;
   archived_at?: string | null;
+  needs_reconnect?: boolean;
 };
 export type Issue = {
   id: string;

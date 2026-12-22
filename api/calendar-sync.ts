@@ -2,6 +2,7 @@ import { Pool, types } from "pg";
 import { DatabaseClient } from "../lib/server/postgres-query";
 import { createCalendarScheduleHandler } from "../lib/server/calendar-schedule";
 import { runCalendarSync } from "../lib/server/calendar-sync-task";
+import { postgresPoolConfig } from "../lib/server/postgres-config";
 
 let pool: Pool | undefined;
 function databasePool() {
@@ -11,10 +12,7 @@ function databasePool() {
   // This standalone private Function does not import Next.js's server-only
   // marker. Keep dates and optimistic concurrency timestamps lossless here too.
   pool = new Pool({
-    connectionString,
-    max: 3,
-    idleTimeoutMillis: 20000,
-    connectionTimeoutMillis: 10000,
+    ...postgresPoolConfig("calendar"),
     types: {
       getTypeParser(oid, format) {
         if (format !== "binary" && [1082, 1114, 1184].includes(oid))

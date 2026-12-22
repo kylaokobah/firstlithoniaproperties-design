@@ -3,6 +3,7 @@ import { Pool, types } from "pg";
 import { DatabaseClient } from "./postgres-query";
 import { HttpError } from "./http";
 import { postgresDateText } from "./postgres-values";
+import { postgresPoolConfig } from "./postgres-config";
 export { DatabaseClient } from "./postgres-query";
 
 let dataPool: Pool | undefined;
@@ -12,10 +13,7 @@ export function getDataPool(): Pool {
   const connectionString = process.env.COHOST_DATABASE_URL;
   if (!connectionString) throw new HttpError(503, "Live storage is not configured. Connect the property database to finish setup.");
   dataPool = new Pool({
-    connectionString,
-    max: 5,
-    idleTimeoutMillis: 20000,
-    connectionTimeoutMillis: 10000,
+    ...postgresPoolConfig("data"),
     types: {
       getTypeParser(oid, format) {
         // Keep local dates and the full microsecond concurrency token; auth uses a separate pool.

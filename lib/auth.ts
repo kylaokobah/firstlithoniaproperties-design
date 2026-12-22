@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { admin as adminPlugin } from "better-auth/plugins/admin";
 import { Pool } from "pg";
+import { postgresPoolConfig } from "./server/postgres-config";
 
 type SetupDelivery = { email: string; url?: string };
 export const setupDelivery = new AsyncLocalStorage<SetupDelivery>();
@@ -14,12 +15,7 @@ export function getAuthPool(): Pool {
     if (!process.env.COHOST_DATABASE_URL)
       throw new Error("Live accounts are not configured.");
     // Keep pg's Date parsers for Better Auth. Business dates use a separate pool.
-    authPool = new Pool({
-      connectionString: process.env.COHOST_DATABASE_URL,
-      max: 5,
-      idleTimeoutMillis: 20_000,
-      connectionTimeoutMillis: 10_000,
-    });
+    authPool = new Pool(postgresPoolConfig("auth"));
     authPool.on("error", () => {});
   }
   return authPool;
