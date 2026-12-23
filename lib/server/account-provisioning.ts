@@ -14,6 +14,7 @@ export async function accountSetupLink(input: {
   expectedUserId?: string | null;
   memberId?: string;
   workspaceId?: string;
+  membershipType?: "inspector" | "coordinator";
 }) {
   const email = input.email.trim().toLowerCase();
   const ownerEmail = process.env.COHOST_OWNER_EMAIL?.trim().toLowerCase();
@@ -29,14 +30,15 @@ export async function accountSetupLink(input: {
       [`cohost-account:${email}`],
     );
     if (!input.owner) {
+      const membershipTable = input.membershipType === "coordinator" ? "team_members" : "inspector_members";
       const membership = (
         await client.query<{ active: boolean; user_id: string | null }>(
-          "SELECT active,user_id FROM inspector_members WHERE id=$1 AND workspace_id=$2 AND email=$3 FOR UPDATE",
+          `SELECT active,user_id FROM ${membershipTable} WHERE id=$1 AND workspace_id=$2 AND email=$3 FOR UPDATE`,
           [input.memberId, input.workspaceId, email],
         )
       ).rows[0];
       if (!membership?.active)
-        throw new Error("This inspector no longer has approved access.");
+        throw new Error("This team member no longer has approved access.");
       input.expectedUserId = membership.user_id;
     }
     let account = (

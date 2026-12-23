@@ -1,0 +1,10 @@
+export const taskStatuses = ["pending", "working_on_it", "stuck", "no_resolution", "done", "cancelled_task"] as const;
+export type TaskStatus = typeof taskStatuses[number];
+export const taskStatusLabels: Record<TaskStatus, string> = {pending:"Pending",working_on_it:"Working on it",stuck:"Stuck",no_resolution:"No resolution",done:"Done",cancelled_task:"Cancelled task"};
+export type TeamMember = {id:string;name:string;email:string;active:boolean;user_id:string|null;created_at:string;version:number};
+export type TeamTask = {id:string;title:string;description:string;property_id:string|null;assigned_to:string;status:TaskStatus;due_date:string|null;version:number;created_at:string;updated_at:string};
+export type TeamPlan = {id:string;start_date:string;end_date:string;version:number;created_at:string;updated_at:string};
+export type TrainingSession = {id:string;plan_id:string;sequence:number;title:string;scheduled_date:string;objectives:string;evidence:string;status:"pending"|"working_on_it"|"done";version:number;updated_at:string};
+export type TeamCheckpoint = {id:string;plan_id:string;week_number:number;title:string;scheduled_date:string;focus:string;evidence:string;coordinator_notes:string;score:number|null;assessment_notes:string;next_actions:string;result:"pending"|"on_track"|"needs_support"|"complete";assessed_at:string|null;version:number;updated_at:string};
+export type TaskImage = {id:string;task_id:string;name:string;mime_type:string;size:number;status:"pending"|"uploaded";created_at:string;uploaded_at:string|null};
+export type TeamData = {role:"owner"|"coordinator";tasks:TeamTask[];members:TeamMember[];properties:{id:string;name:string}[];plan:TeamPlan|null;sessions:TrainingSession[];checkpoints:TeamCheckpoint[];images:TaskImage[]};

@@ -2,8 +2,9 @@ import type { DatabaseClient } from "./postgres";
 import { authenticate, authorizeOwner } from "./db";
 import { HttpError } from "./http";
 import { inspectionError } from "./inspection-values";
+import { coordinatorFor } from "./team-membership";
 export type InspectionPrincipal = {
-  role: "owner" | "inspector";
+  role: "owner" | "coordinator" | "inspector";
   db: DatabaseClient;
   workspaceId: string;
   userId: string;
@@ -25,6 +26,8 @@ export async function inspectionPrincipal(
     const account = await authorizeOwner(identity);
     return { ...account, role: "owner", email: identity.email };
   }
+  const coordinator = await coordinatorFor(identity);
+  if (coordinator) return { ...coordinator, db: identity.db };
   const { data, error } = await identity.db.rpc("bind_inspector", {
     p_user: identity.userId,
     p_email: identity.email,
@@ -154,7 +157,7 @@ export async function inspectionData(p: InspectionPrincipal) {
   });
   const ids = jobs.map((j) => j.id);
   const inspectors =
-    p.role === "owner"
+    p.role !== "inspector"
       ? await pages((offset) =>
           p.db
             .from("inspector_members")

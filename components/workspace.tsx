@@ -113,6 +113,9 @@ const InspectorWorkspace = dynamic(() => import("./inspector-workspace"), {
     </main>
   ),
 });
+const TeamDashboard = dynamic(() => import("./team-dashboard"), {
+  loading: () => <div className="card empty" role="status">Opening your team workspace…</div>,
+});
 
 type View =
   | "overview"
@@ -125,6 +128,7 @@ type View =
   | "communications"
   | "operations"
   | "inspections"
+  | "team"
   | "settings";
 type Modal =
   | { type: "reservation" }
@@ -150,6 +154,7 @@ const nav = [
   { id: "contacts", label: "Contacts", icon: Users },
   { id: "communications", label: "Communications", icon: Mail },
   { id: "connections", label: "Channel sync", icon: RefreshCw },
+  { id: "team", label: "Team workspace", icon: ClipboardList },
 ] as const;
 const blank: State = {
   properties: [],
@@ -301,7 +306,7 @@ export default function Workspace({
     "loading",
   );
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"owner" | "inspector">("owner");
+  const [role, setRole] = useState<"owner" | "coordinator" | "inspector">("owner");
   const [roleName, setRoleName] = useState("");
   const [inspectorDemoEmail, setInspectorDemoEmail] = useState(
     "inspector@example.com",
@@ -359,7 +364,7 @@ export default function Workspace({
   useEffect(() => {
     setUtilityAttention(0);
     if (
-      mode !== "live" || role !== "owner" || sessionPending || !accountId ||
+      mode !== "live" || role === "inspector" || sessionPending || !accountId ||
       !email || email.toLowerCase() !== session?.user.email?.toLowerCase()
     ) return;
     let active = true;
@@ -400,9 +405,10 @@ export default function Workspace({
     async (isCurrent: () => boolean = () => true) => {
       const access = await loadWorkspaceAccess(api);
       if (!isCurrent()) return;
-      if (access.role === "owner") {
+      if (access.role === "owner" || access.role === "coordinator") {
         setState(access.state!);
-        setRole("owner");
+        setRole(access.role);
+        if (access.role === "coordinator") setView("team");
       } else if (access.role === "inspector") {
         setState(blank);
         setRole("inspector");
@@ -937,7 +943,7 @@ export default function Workspace({
             </span>
             <div>
               <strong>
-                {mode === "demo" ? "Demo workspace" : "Property owner"}
+                {mode === "demo" ? "Demo workspace" : role === "coordinator" ? (roleName || "Coordinator") : "Property owner"}
               </strong>
               <small>{mode === "demo" ? "Sample data" : email}</small>
             </div>
@@ -970,6 +976,8 @@ export default function Workspace({
             <strong>
               {view === "connections"
                 ? "Channel sync"
+                : view === "team"
+                  ? "Team workspace"
                 : view === "portfolio"
                   ? "All Properties"
                   : view === "utilities"
@@ -1036,6 +1044,7 @@ export default function Workspace({
                     communications: "Communications",
                     operations: "Cleaning & laundry",
                     inspections: "Post-cleaning inspections",
+                    team: "Team workspace",
                   }[view]
                 }
               </h1>
@@ -1061,6 +1070,8 @@ export default function Workspace({
                       "Know when the cleaner is coming and where your laundry is.",
                     inspections:
                       "Schedule the final check, review findings, and confirm readiness.",
+                    team:
+                      "Shared assignments, a clear onboarding plan, and weekly progress reviews.",
                   }[view]
                 }
               </p>
@@ -1840,6 +1851,7 @@ export default function Workspace({
             />
           )}
           {view === "communications" && <CommunicationsDashboard mode={mode} api={api} />}
+          {view === "team" && <TeamDashboard mode={mode} role={role === "coordinator" ? "coordinator" : "owner"} api={api} properties={state.properties} />}
           {view === "inspections" && (
             <InspectionsDashboard
               mode={mode}
@@ -1886,7 +1898,7 @@ export default function Workspace({
               <LockKeyhole size={12} />
               {mode === "demo"
                 ? "Demo data stays in this browser"
-                : "Private owner workspace"}
+                : role === "coordinator" ? "Private team workspace" : "Private owner workspace"}
             </span>
           </footer>
         </main>

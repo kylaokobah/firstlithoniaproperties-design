@@ -1,4 +1,9 @@
 -- Apply with the migration administrator after creating the non-administrative cohost_runtime role.
+-- Shared tasks, onboarding and approved coordinator identities are server-authorized per workspace.
+grant select,insert,update on public.team_members,public.team_tasks,public.team_plans,
+ public.team_training_sessions,public.team_checkpoints,public.team_task_images to cohost_runtime;
+-- Rescheduling may remove only empty, unassessed surplus checkpoints; the trigger protects recorded evidence.
+grant delete on public.team_checkpoints to cohost_runtime;
 -- The role must not own these objects, inherit the administrator, or have BYPASSRLS/CREATEROLE.
 grant usage on schema public to cohost_runtime;
 -- Insurance review snapshots and owner acknowledgments are changed only by scoped transactional functions.

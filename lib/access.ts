@@ -1,5 +1,5 @@
 import type { State } from "./types";
-type Access = { role: "owner" | "inspector"; email: string; name?: string };
+type Access = { role: "owner" | "coordinator" | "inspector"; email: string; name?: string };
 export async function loadWorkspaceAccess(
   api: (path: string) => Promise<unknown>,
 ): Promise<Access & { state: State | null }> {
@@ -8,7 +8,7 @@ export async function loadWorkspaceAccess(
     throw new Error("The account access response was invalid.");
   const row = result as Record<string, unknown>;
   if (
-    !["owner", "inspector"].includes(String(row.role)) ||
+    !["owner", "coordinator", "inspector"].includes(String(row.role)) ||
     typeof row.email !== "string" ||
     !row.email.trim()
   )

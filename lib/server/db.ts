@@ -3,6 +3,8 @@ import { adminData, type DatabaseClient } from "./postgres";
 import { assertMutationOrigin } from "./auth-policy";
 import { HttpError } from "./http";
 import { ownerReference } from "./source-seed";
+import { coordinatorFor } from "./team-membership";
+import { coordinatorRequestAllowed } from "../coordinator-access";
 export function admin(): DatabaseClient {
   return adminData();
 }
@@ -33,7 +35,15 @@ export async function authenticate(req: Request) {
 }
 export type Authenticated = Awaited<ReturnType<typeof authenticate>>;
 export async function authorize(req: Request) {
-  return authorizeOwner(await authenticate(req));
+  const identity = await authenticate(req);
+  if (identity.email === process.env.COHOST_OWNER_EMAIL?.trim().toLowerCase())
+    return { ...(await authorizeOwner(identity)), role: "owner" as const };
+  const coordinator = await coordinatorFor(identity);
+  if (!coordinator)
+    throw new HttpError(403, "This account does not have access to this property workspace.");
+  if (!coordinatorRequestAllowed(req.method, new URL(req.url).pathname))
+    throw new HttpError(403, "Only the property owner can approve this action.");
+  return { db: identity.db, workspaceId: coordinator.workspaceId, userId: identity.userId, role: "coordinator" as const };
 }
 export async function authorizeOwner(identity: Authenticated) {
   const { db, userId, email } = identity;
