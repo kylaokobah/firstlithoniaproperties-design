@@ -83,3 +83,24 @@ test("outreach analysis separates first-touch maturity, preserves source counts,
  const report=outreachAnalysisPrompt(settings,[contact],messages,replies,"Find one next test",new Date("2026-12-06T12:00:00Z"));const p=JSON.parse(report.prompt);
  assert.equal(report.sample.confirmed_messages,1);assert.equal(p.metrics.positive_replies,1);assert.equal(p.first_touch.contacts,1);assert.equal(p.first_touch_at_least_7_days_old.contacts,0);assert.ok(!report.prompt.includes(contact.email));assert.match(p.limitations,/never sum/);assert.match(p.task,/With small samples/);
 });
+
+test("a one-sentence review about Polly is an unsigned host assessment, not an acknowledgment of incoming feedback", () => {
+ const p=JSON.parse(guestDraftPrompt({settings,properties:[],knowledge:[]},{property_id:null,audience:"guest_review",purpose:"guest_review",reply_length:"one_sentence",issue:"Guest review",incoming_message:"Polly was a great guest",context:"",instructions:"Keep only one sentence long"}));
+ assert.equal(p.purpose,"guest_review");assert.equal(p.reply_length,"one_sentence");assert.match(p.task,/public host review about a guest/);assert.match(p.task,/not a thank-you for feedback/);
+ assert.equal(p.incoming_message,"Polly was a great guest");assert.match(p.task,/Preserve that level of generality/);assert.match(p.task,/Do not invent cleanliness/);
+ assert.match(p.outgoing_style.length_rule,/exactly one sentence/);assert.match(p.outgoing_style.signature,/Do not include a greeting block, sign-off/);
+ assert.equal(p.company.signature,undefined);assert.equal(p.company.sender_email,undefined);assert.equal(p.company.sender_name,undefined);assert.match(p.public_review_rules,/Never include booking identifiers/);
+ assert.match(p.output_rules,/Do not flag an absent property playbook for a generic review/);
+});
+test("routine guest purposes answer their actual stage without injecting a formal issue script or removing policy safeguards", () => {
+ for (const [purpose, match] of [["general", /rough notes/], ["inquiry", /potential guest/], ["pre_arrival", /before arrival/], ["in_stay", /currently staying/]] as const) {
+  const p=JSON.parse(guestDraftPrompt({settings,properties:[property],knowledge},{property_id:"p1",audience:"guest",purpose,reply_length:"brief",issue:"Question",incoming_message:"What time can I arrive?",context:"",instructions:""}));
+  assert.match(p.task,match);assert.ok(!p.task.includes("For a refund request without"));assert.match(p.outgoing_style.length_rule,/one to three short/);assert.equal(p.company.signature,undefined);
+  assert.equal(p.confirmed_knowledge.facts,"Confirmed parking");assert.match(p.policy_precedence.remedies,/owner's specific approval/);assert.match(p.policy_precedence.pricing,/does not confirm availability/);
+ }
+ const general=JSON.parse(guestDraftPrompt({settings,properties:[],knowledge:[]},{property_id:null,audience:"guest",purpose:"general",reply_length:"one_sentence",issue:"Notes",incoming_message:"Polly was a great guest",context:"",instructions:""}));
+ assert.match(general.task,/Do not thank the operator for notes about a guest/);assert.match(general.task,/genuinely unclear/);
+ assert.match(communicationAIInstructions,/selected length and no-signature style take precedence/);assert.match(communicationAIInstructions,/presentation choices never override verified facts, privacy, safety, compensation approval/);
+ const formal=JSON.parse(guestDraftPrompt({settings,properties:[property],knowledge},{property_id:"p1",audience:"airbnb_support",purpose:"formal_issue",reply_length:"detailed",issue:"Lockout",incoming_message:"Refund me",context:"Approval pending",instructions:""}));
+ assert.match(formal.task,/For a refund request without the required explicit owner decision/);assert.equal(formal.company.signature,settings.signature);assert.equal(formal.company_guest_rules,settings.guest_rules);
+});

@@ -49,8 +49,11 @@ export type PropertyKnowledge = {
   id: string; property_id: string; facts: string; policies: string; escalation: string;
   confirmed: boolean; created_at: string; updated_at: string;
 };
+export type GuestDraftPurpose = "general" | "inquiry" | "pre_arrival" | "in_stay" | "guest_review" | "review_reply" | "formal_issue";
+export type GuestReplyLength = "one_sentence" | "brief" | "detailed";
 export type GuestResponseDraft = {
   id: string; property_id: string | null; audience: "guest" | "airbnb_support" | "vrbo_support" | "other" | "guest_review" | "review_reply";
+  purpose: GuestDraftPurpose; reply_length: GuestReplyLength;
   issue: string; incoming_message: string; context: string; subject: string; body: string;
   verification_notes: string[]; missing_facts: string[]; recommended_action: string;
   model: string; created_at: string; updated_at: string;

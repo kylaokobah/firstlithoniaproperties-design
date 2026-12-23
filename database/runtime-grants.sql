@@ -29,7 +29,7 @@ grant insert(workspace_id,name,audience,kind,subject,body,resource_url,resource_
 grant update(subject,body) on public.sales_messages to cohost_runtime;
 grant insert(workspace_id,property_id,facts,policies,escalation,confirmed),update(facts,policies,escalation,confirmed)
  on public.property_knowledge to cohost_runtime;
-grant insert(workspace_id,property_id,audience,issue,incoming_message,context,subject,body,verification_notes,missing_facts,recommended_action,model),
+grant insert(workspace_id,property_id,audience,purpose,reply_length,issue,incoming_message,context,subject,body,verification_notes,missing_facts,recommended_action,model),
  update(subject,body) on public.guest_response_drafts to cohost_runtime;
 grant insert(id,workspace_id,filename,content_type,size_bytes,blob_pathname,active,status),
  update(status,uploaded_at,active) on public.communication_resources to cohost_runtime;

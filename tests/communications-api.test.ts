@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseClient } from "../lib/server/postgres-query";
 import { HttpError } from "../lib/server/http";
-import { cadenceValues, communicationActionValues, communicationRows, contactValues, guestDraftAudience, guestDraftValues, knowledgeValues, messageValues, runCommunicationAction, settingsValues, templateValues, updateCommunication } from "../lib/server/communications";
+import { cadenceValues, communicationActionValues, communicationRows, contactValues, guestDraftAudience, guestDraftOptions, guestDraftValues, createGuestDraft, knowledgeValues, messageValues, runCommunicationAction, settingsValues, templateValues, updateCommunication } from "../lib/server/communications";
 
 const workspace = "11111111-1111-4111-8111-111111111111", contact = "22222222-2222-4222-8222-222222222222", template = "33333333-3333-4333-8333-333333333333", alternate = "44444444-4444-4444-8444-444444444444";
 const timestamp = "2026-12-06T13:15:34.123456+00:00";
@@ -89,4 +89,22 @@ test("draft edits and outbox actions bind the authorized workspace and optimisti
   assert.deepEqual(calls[0].values, ["New subject", "Updated draft", workspace, contact, timestamp]);
   await runCommunicationAction(db, workspace, "prepare", {});
   assert.match(calls[1].sql, /public\."communications_action"/);assert.deepEqual(calls[1].values, [workspace, "prepare", "{}"]);
+});
+
+test("explicit guest purposes validate matching audiences and persist independently from the legacy issue title", async () => {
+  const pairs = [["general", "guest"], ["inquiry", "guest"], ["pre_arrival", "guest"], ["in_stay", "guest"], ["guest_review", "guest_review"], ["review_reply", "review_reply"], ["formal_issue", "airbnb_support"]];
+  for (const [purpose, audience] of pairs) for (const reply_length of ["one_sentence", "brief", "detailed"]) {
+    assert.deepEqual(guestDraftOptions({ audience, purpose, reply_length }), { audience, purpose, reply_length });
+    const row = guestDraftValues({ audience, purpose, reply_length, issue: "Operator reference", body: "Draft" });
+    assert.equal(row.purpose, purpose);assert.equal(row.reply_length, reply_length);
+  }
+  for (const invalid of [{ audience: "guest", purpose: "guest_review" }, { audience: "guest_review", purpose: "general" }, { audience: "vrbo_support", purpose: "inquiry" }, { audience: "review_reply", purpose: "formal_issue" }, { audience: "guest", purpose: "unknown" }, { audience: "guest", purpose: null }, { audience: "guest", purpose: "general", reply_length: null }, { audience: "guest", purpose: "general", reply_length: "short" }]) assert.throws(() => guestDraftOptions(invalid), HttpError);
+  assert.deepEqual(guestDraftOptions({ audience: "guest" }), { audience: "guest", purpose: "formal_issue", reply_length: "detailed" });
+  assert.deepEqual(guestDraftOptions({ audience: "guest_review" }), { audience: "guest_review", purpose: "guest_review", reply_length: "detailed" });
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const db = new DatabaseClient(async (sql, values) => { calls.push({ sql, values });return { rows: [{ id: contact, audience: "guest_review", purpose: "guest_review", reply_length: "one_sentence" }] }; });
+  const saved = await createGuestDraft(db, workspace, { audience: "guest_review", purpose: "guest_review", reply_length: "one_sentence", incoming_message: "Polly was a great guest", body: "Polly was a great guest." });
+  assert.ok(saved);
+  assert.equal(saved.purpose, "guest_review");assert.equal(saved.reply_length, "one_sentence");
+  assert.match(calls[0].sql, /"purpose"/);assert.match(calls[0].sql, /"reply_length"/);assert.ok(calls[0].values.includes("one_sentence"));assert.ok(calls[0].values.includes(workspace));
 });

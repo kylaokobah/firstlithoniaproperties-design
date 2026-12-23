@@ -171,3 +171,13 @@ When a permitted delivery provider is connected:
 - [Resend broadcasts](https://resend.com/docs/dashboard/broadcasts/introduction): marketing segments, templates, queuing and scheduling.
 
 The proposed numerical targets, test windows, cadence and copy are starting decisions for this business. They are not validated results, guarantees, or a causal conclusion from the vendor studies.
+
+### Quick guest drafts and detailed issues
+
+Guest drafting now stores an explicit purpose and length with each saved draft. Quick purposes cover a general guest message, a potential-guest inquiry, a pre-arrival question, an in-stay question, a host review about a guest, and a public reply to a guest review. A separate formal-issue purpose keeps the existing evidence, timeline, platform-support and remedy workflow. Purpose is selected independently from the internal case/reference title; writing “review” as a title does not change who the text is written for.
+
+Quick drafts use natural booking-platform wording without an email signature. One sentence means one outgoing sentence with no separate greeting, closing, sender name or company contact block. Brief means one to three short sentences; detailed uses only the detail the chosen purpose needs. The selected style controls presentation even when saved brand or property reference text is more formal. Facts, privacy, safety, property policy, financial authority and approval rules remain unchanged.
+
+For a host review, the input is the operator’s observations about the guest, not a received message to acknowledge. A general assessment such as “Polly was a great guest” supports a short positive review at that same level of generality; it does not establish cleanliness, rule compliance, a rating or willingness to host again. Ordinary inquiries and questions should receive a direct answer without an unnecessary apology or incident-response script. Relevant unknowns or approvals still belong in internal review notes, while a simple review does not need generic case paperwork.
+
+Apply migration `022_guest_draft_purposes.sql` and the updated `database/runtime-grants.sql` before using current purpose/length fields. Existing message drafts retain the formal-issue/detailed classification; older review drafts retain the review purpose from their audience. The migration preserves their existing bodies and timestamps. A compatibility trigger infers an omitted purpose for older application INSERTs during rollout; current API requests validate explicit purpose/audience combinations. Subsequent edits change only the subject/body and do not rewrite saved purpose attribution.

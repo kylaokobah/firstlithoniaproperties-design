@@ -1,6 +1,6 @@
 import type { DatabaseClient } from "./postgres";
 import { HttpError, optionalUuid, text, uuid } from "./http";
-import type { SalesCadence } from "../communications-types";
+import type { GuestDraftPurpose, GuestReplyLength, SalesCadence } from "../communications-types";
 
 type Input = Record<string, unknown>;
 export const communicationTables = ["communication_settings", "sales_contacts", "sales_templates", "sales_enrollments", "sales_messages", "sales_replies", "property_knowledge", "guest_response_drafts", "communication_resources"] as const;
@@ -8,6 +8,18 @@ export type CommunicationTable = typeof communicationTables[number];
 export const salesAudiences = ["corporate_housing", "relocation", "staffing", "insurance_housing", "other"] as const;
 export const guestDraftAudiences = ["guest", "airbnb_support", "vrbo_support", "other", "guest_review", "review_reply"] as const;
 export function guestDraftAudience(value: unknown) { return choice(value, guestDraftAudiences, "response or review type"); }
+export const guestDraftPurposes = ["general", "inquiry", "pre_arrival", "in_stay", "guest_review", "review_reply", "formal_issue"] as const;
+export const guestReplyLengths = ["one_sentence", "brief", "detailed"] as const;
+/** Missing fields retain the behavior of saved/older clients rather than silently relabeling their case. */
+export function guestDraftOptions(input: { audience: unknown; purpose?: unknown; reply_length?: unknown }): { audience: typeof guestDraftAudiences[number]; purpose: GuestDraftPurpose; reply_length: GuestReplyLength } {
+  const audience = guestDraftAudience(input.audience);
+  const legacyPurpose = audience === "guest_review" || audience === "review_reply" ? audience : "formal_issue";
+  const purpose = choice(input.purpose === undefined ? legacyPurpose : input.purpose, guestDraftPurposes, "draft purpose");
+  const reply_length = choice(input.reply_length === undefined ? "detailed" : input.reply_length, guestReplyLengths, "reply length");
+  const review = purpose === "guest_review" || purpose === "review_reply";
+  if (review ? audience !== purpose : purpose === "formal_issue" ? audience === "guest_review" || audience === "review_reply" : audience !== "guest") throw new HttpError(400, "Choose the recipient that matches this draft purpose.");
+  return { audience, purpose, reply_length };
+}
 export const supportedSalesTokens = ["first_name", "last_name", "company", "sender_name", "company_name", "sender_email", "phone", "website", "signature"] as const;
 export function communicationOnly(input: Input, keys: readonly string[]) {
   if (Object.keys(input).some((key) => !keys.includes(key))) throw new HttpError(400, "This communications form contains an unsupported field.");
@@ -117,8 +129,8 @@ function stringList(value: unknown, label: string) {
   return value.map((item) => text(item, label, 1000, true));
 }
 export function guestDraftValues(input: Input) {
-  communicationOnly(input, ["property_id", "audience", "issue", "incoming_message", "context", "subject", "body", "verification_notes", "missing_facts", "recommended_action", "model"]);
-  return { property_id: optionalUuid(input.property_id, "property"), audience: guestDraftAudience(input.audience), issue: text(input.issue ?? "", "issue type", 200), incoming_message: text(input.incoming_message ?? "", "incoming message", 12000), context: text(input.context ?? "", "case context", 8000), subject: inline(input.subject ?? "", "response subject", 240), body: text(input.body, "response body", 16000, true), verification_notes: stringList(input.verification_notes ?? [], "verification notes"), missing_facts: stringList(input.missing_facts ?? [], "missing facts"), recommended_action: text(input.recommended_action ?? "", "recommended action", 2000), model: inline(input.model ?? "", "draft model", 160) };
+  communicationOnly(input, ["property_id", "audience", "purpose", "reply_length", "issue", "incoming_message", "context", "subject", "body", "verification_notes", "missing_facts", "recommended_action", "model"]);
+  return { property_id: optionalUuid(input.property_id, "property"), ...guestDraftOptions(input as { audience: unknown; purpose?: unknown; reply_length?: unknown }), issue: text(input.issue ?? "", "issue type", 200), incoming_message: text(input.incoming_message ?? "", "incoming message", 12000), context: text(input.context ?? "", "case context", 8000), subject: inline(input.subject ?? "", "response subject", 240), body: text(input.body, "response body", 16000, true), verification_notes: stringList(input.verification_notes ?? [], "verification notes"), missing_facts: stringList(input.missing_facts ?? [], "missing facts"), recommended_action: text(input.recommended_action ?? "", "recommended action", 2000), model: inline(input.model ?? "", "draft model", 160) };
 }
 export function messageValues(input: Input) {
   communicationOnly(input, ["subject", "body", "expected_updated_at"]);
