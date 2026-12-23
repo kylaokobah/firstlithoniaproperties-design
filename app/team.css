@@ -21,7 +21,7 @@
 .tm-card h2,.tm-board h2,.tm-card h3 { color:#004aad; font-size:19px; margin:0; }
 .tm-card p { font-size:13px; color:#536176; line-height:1.8; }
 .tm-toolbar { padding:18px; flex-wrap:wrap; border-bottom:1px solid #ccd0bd; }
-.tm-search { display:flex; align-items:center; gap:8px; flex:1; min-width:180px; padding:0 12px; border:1px solid #ccd0bd; background:white; border-radius:4px; color:#536176; }
+.tm-search { display:flex; flex-direction:row; align-items:center; gap:8px; flex:1; min-width:180px; padding:0 12px; border:1px solid #ccd0bd; background:white; border-radius:4px; color:#536176; }
 .tm-search input { border:0; width:100%; min-height:39px; background:transparent; color:#101010; font-size:12px; outline-offset:1px; }
 .tm-toolbar select,.tm-field select,.tm-field input,.tm-field textarea { border:1px solid #ccd0bd; border-radius:4px; background:white; color:#101010; padding:10px 11px; font-size:12px; }
 .tm-toolbar select { max-width:190px; min-height:40px; }
