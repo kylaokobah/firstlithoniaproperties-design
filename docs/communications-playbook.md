@@ -135,6 +135,16 @@ For the selected property, its confirmed playbook overrides conflicting general 
 
 An explicitly owner-approved standard fee, room price or repeat-stay offer in a confirmed playbook may be quoted when the applicable confirmed fee schedule or actual nightly prices and reservation facts establish every eligibility condition, minimum, cap and existing-quote exception. Ranges and examples do not supply current prices. This pricing permission does not approve discretionary refunds, credits, additional discounts, fee waivers or other compensation, which still require the owner's specific case decision. Quotes do not confirm availability, readiness, booking changes or completed payments; arrangements must be verified before being promised.
 
+### Guest reviews and public review replies
+
+The response desk also prepares a host review about a guest (`guest_review`) or a public reply to a guest's review (`review_reply`). Enter verified stay observations for a host review; enter the published guest review and separately verified facts for a reply. These purposes are saved with the draft so reopening history preserves the correct mode. Existing message recipients are unchanged. Apply migration `020_guest_review_drafts.sql` before using the new purposes.
+
+Host reviews must not assume cleanliness, communication, rule compliance or a recommendation when observations are missing. Public replies distinguish a guest's account from verified facts and must not invent completed repairs or concessions. Neither mode should expose private booking, payment, address, access, health or dispute information, retaliate, or offer an incentive for a favorable review or its removal. Missing facts and approval requirements remain internal notes. Review, copy and publish through the original platform; this tool never publishes a review or sends a guest message.
+
+### Claude connection checks
+
+The `ai_configured` flag indicates that the current deployment has an `ANTHROPIC_API_KEY`, not that a generation was successfully verified. A page opened before a deployment or connection change can hold an older flag until refreshed. Actual generation validates the server's current connection and returns fixed, actionable messages for credential, model-access, billing, rate-limit, timeout and output failures. Raw provider errors, prompts, API keys and response bodies must never be returned to the browser or logged. Keep the existing provider and model unless the owner deliberately changes them; the default `claude-sonnet-5-5` remains an active Anthropic API model as checked December 23, 2026.
+
 ## Delivery integration notes
 
 As of the documentation reviewed on December 6, 2026, Resend requires recipients to have explicitly opted in and prohibits sending to unsolicited recipients. It can be appropriate for permission-based messages; it must not be silently selected as a cold-prospect delivery engine. Select the delivery route based on the actual contact source and recipient permission before enabling automation.

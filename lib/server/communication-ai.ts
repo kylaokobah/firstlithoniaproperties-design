@@ -4,6 +4,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { HttpError } from "./http";
 import { communicationAIInstructions } from "../communication-prompts";
+import { communicationGenerationError } from "../communication-ai-errors";
 
 const draftSchema = z.object({
   subject: z.string().max(200), body: z.string().min(1).max(10000),
@@ -18,8 +19,7 @@ export async function generateCommunicationDraft(prompt: string) {
     const provider = createAnthropic({ apiKey });
     const { output } = await generateText({ model: provider(communicationModel()), instructions: communicationAIInstructions, prompt, output: Output.object({ schema: draftSchema }), maxOutputTokens: 3000, maxRetries: 1, abortSignal: AbortSignal.timeout(45000) });
     return draftSchema.parse(output);
-  } catch {
-    // Provider responses may contain sensitive request content. Never reflect or log them.
-    throw new HttpError(502, "Claude could not complete this draft. Check the API key, model access, and account credits in Vercel, then try again. Your saved data is unchanged.");
+  } catch (error) {
+    throw communicationGenerationError(error);
   }
 }

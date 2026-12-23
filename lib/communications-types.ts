@@ -50,7 +50,7 @@ export type PropertyKnowledge = {
   confirmed: boolean; created_at: string; updated_at: string;
 };
 export type GuestResponseDraft = {
-  id: string; property_id: string | null; audience: "guest" | "airbnb_support" | "vrbo_support" | "other";
+  id: string; property_id: string | null; audience: "guest" | "airbnb_support" | "vrbo_support" | "other" | "guest_review" | "review_reply";
   issue: string; incoming_message: string; context: string; subject: string; body: string;
   verification_notes: string[]; missing_facts: string[]; recommended_action: string;
   model: string; created_at: string; updated_at: string;

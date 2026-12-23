@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseClient } from "../lib/server/postgres-query";
 import { HttpError } from "../lib/server/http";
-import { cadenceValues, communicationActionValues, communicationRows, contactValues, guestDraftValues, knowledgeValues, messageValues, runCommunicationAction, settingsValues, templateValues, updateCommunication } from "../lib/server/communications";
+import { cadenceValues, communicationActionValues, communicationRows, contactValues, guestDraftAudience, guestDraftValues, knowledgeValues, messageValues, runCommunicationAction, settingsValues, templateValues, updateCommunication } from "../lib/server/communications";
 
 const workspace = "11111111-1111-4111-8111-111111111111", contact = "22222222-2222-4222-8222-222222222222", template = "33333333-3333-4333-8333-333333333333", alternate = "44444444-4444-4444-8444-444444444444";
 const timestamp = "2026-12-06T13:15:34.123456+00:00";
@@ -61,6 +61,16 @@ test("property knowledge and guest drafts preserve unknown facts and reject fore
   assert.equal(row.property_id, null);assert.deepEqual(row.missing_facts, ["Confirm the applicable cancellation policy"]);assert.deepEqual(row.verification_notes, []);
   for (const invalid of [{ workspace_id: workspace }, { body: "" }, { verification_notes: "confirmed" }, { missing_facts: Array.from({ length: 31 }, () => "Unknown") }, { audience: "owner" }])
     assert.throws(() => guestDraftValues({ audience: "guest", body: "Draft", ...invalid }), HttpError);
+});
+
+test("review drafts retain their purpose in saved history while response audiences remain supported", () => {
+  for (const audience of ["guest", "airbnb_support", "vrbo_support", "other", "guest_review", "review_reply"]) {
+    assert.equal(guestDraftAudience(audience), audience);
+    const row = guestDraftValues({ audience, issue: "Stay review", incoming_message: "Verified observations", body: "Review for operator approval" });
+    assert.equal(row.audience, audience);
+    assert.equal(row.incoming_message, "Verified observations");
+  }
+  for (const invalid of ["public", "owner", "guest_review\n", null, {}]) assert.throws(() => guestDraftAudience(invalid), HttpError);
 });
 
 test("communications queries are scoped, private attachment paths stay on the server and capped history never silently truncates", async () => {
