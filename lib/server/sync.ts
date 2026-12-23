@@ -12,7 +12,7 @@ export async function downloadFeed(feed:Feed){
  let size=0;const chunks:Uint8Array[]=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES)throw new Error('Calendar is too large. Existing blocks were retained.');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
  const joined=new Uint8Array(size);let cursor=0;for(const chunk of chunks){joined.set(chunk,cursor);cursor+=chunk.byteLength;}
- return parseCalendar(new TextDecoder('utf-8',{fatal:true}).decode(joined));
+ return parseCalendar(new TextDecoder('utf-8',{fatal:true}).decode(joined),feed.channel);
 }
 export async function syncFeed(db:DatabaseClient,feed:Feed){
  const lease=randomUUID();

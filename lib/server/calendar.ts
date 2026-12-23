@@ -1,4 +1,5 @@
 import type { CalendarEvent, Reservation } from './types';
+import { reservationBookingUrl } from '../reservation-operations';
 export function overlaps(a:Pick<Reservation,'property_id'|'unit_id'|'check_in'|'check_out'|'status'>,b:Pick<Reservation,'property_id'|'unit_id'|'check_in'|'check_out'|'status'>){
  return a.status==='confirmed'&&b.status==='confirmed'&&a.property_id===b.property_id&&a.check_in<b.check_out&&a.check_out>b.check_in&&(a.unit_id===null||b.unit_id===null||a.unit_id===b.unit_id);
 }
@@ -49,7 +50,7 @@ function contentLine(line:string){
  }
  return {name:name.toUpperCase(),params,value};
 }
-export function parseCalendar(raw:string):CalendarEvent[]{
+export function parseCalendar(raw:string,channel?:'airbnb'|'vrbo'):CalendarEvent[]{
  const normalized=raw.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
  if(/[\r\u0000]/.test(normalized))calendarError('contains invalid line endings');
  const physical=normalized.split('\n'),lines:string[]=[];
@@ -87,7 +88,14 @@ export function parseCalendar(raw:string):CalendarEvent[]{
     const start=asDate(fields.DTSTART),end=asDate(fields.DTEND);
     if(end<=start||Date.parse(end)-Date.parse(start)>1095*86400000)calendarError('contains an unsupported stay length');
     // Exclude only our own exact UID prefix; UID values remain case sensitive.
-    if(!fields.UID.startsWith('cohost-'))events.push({uid:unescapeIcal(fields.UID),start,end,cancelled:fields.STATUS?.toUpperCase()==='CANCELLED'});
+    if(!fields.UID.startsWith('cohost-')){
+     // Booking links are optional evidence. Ignore unsafe/unrecognized link metadata
+     // without turning a valid all-day reservation into apparent availability.
+     let reservation_url:string|undefined;
+     const candidates=[fields.URL,...(unescapeIcal(fields.DESCRIPTION||'').match(/https:\/\/[^\s<>"\\]+/gi)||[])];
+     for(const candidate of candidates){if(!candidate)continue;try{reservation_url=reservationBookingUrl(candidate.replace(/[),.;]+$/,''),channel);if(reservation_url)break;}catch{}}
+     events.push({uid:unescapeIcal(fields.UID),start,end,cancelled:fields.STATUS?.toUpperCase()==='CANCELLED',...(reservation_url?{reservation_url}:{})});
+    }
     if(events.length>3000)throw new Error('This feed contains too many events. Existing blocks were retained.');
    }
    stack.pop();if(component==='VCALENDAR')closed=true;continue;
@@ -107,6 +115,7 @@ export function parseCalendar(raw:string):CalendarEvent[]{
    }
    fields[entry.name]=entry.value;
   }
+  if(parent==='VEVENT'&&['URL','DESCRIPTION'].includes(entry.name)&&fields[entry.name]===undefined)fields[entry.name]=entry.value;
  }
  if(stack.length||!calendarStarted||!closed||!version)throw new Error('The channel returned an incomplete calendar. Existing blocks were retained.');
  const ids=new Set<string>();for(const event of events){if(ids.has(event.uid))calendarError('contains duplicate event IDs');ids.add(event.uid);}

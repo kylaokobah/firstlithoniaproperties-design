@@ -20,6 +20,11 @@ export type Reservation = {
   status: "confirmed" | "cancelled";
   notes: string;
   feed_id?: string | null;
+  reservation_url?: string;
+  reservation_url_source?: "manual" | "calendar" | null;
+  late_checkout_time?: string | null;
+  platform_checkout_updated?: boolean;
+  updated_at?: string;
 };
 export type Contact = {
   id: string;

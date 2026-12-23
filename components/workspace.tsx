@@ -76,6 +76,9 @@ import type { PortfolioData } from "@/lib/portfolio-types";
 import { loadWorkspaceAccess } from "@/lib/access";
 import { propertyToday, stayMovements } from "@/lib/stay-movements";
 import StayMovementsCard from "./stay-movements-card";
+import ReservationOperations, { type ReservationOperationsValues } from "./reservation-operations";
+import { lateCheckoutTime, reservationBookingUrl } from "@/lib/reservation-operations";
+import { checkoutPlatformPending, checkoutTimeLabel } from "@/lib/reservation-display";
 
 const PortfolioDashboard = dynamic(() => import("./portfolio-dashboard"), {
   loading: () => (
@@ -622,6 +625,42 @@ export default function Workspace({
           : "Reservation saved.",
       );
     });
+  }
+  async function saveReservationOperations(values: ReservationOperationsValues) {
+    if (busy || modal?.type !== "detail") return;
+    const reservation = modal.reservation;
+    setBusy(true);
+    setError("");
+    try {
+      let updated: Reservation;
+      if (mode === "demo") {
+        const link = reservationBookingUrl(values.reservation_url, reservation.channel);
+        const checkout = lateCheckoutTime(values.late_checkout_time);
+        updated = {
+          ...reservation,
+          reservation_url: link,
+          reservation_url_source: link ? (link === reservation.reservation_url ? reservation.reservation_url_source || "manual" : "manual") : null,
+          late_checkout_time: checkout,
+          platform_checkout_updated: Boolean(checkout && values.platform_checkout_updated && ["airbnb", "vrbo"].includes(reservation.channel)),
+          updated_at: new Date().toISOString(),
+        };
+      } else {
+        if (!reservation.updated_at) throw new Error("Refresh the calendar and reopen this reservation before saving.");
+        const result = await api(`/api/reservations/${reservation.id}`, "PATCH", { ...values, expected_updated_at: reservation.updated_at });
+        updated = result.reservation;
+      }
+      setState(current => ({ ...current, reservations: current.reservations.map(row => row.id === updated.id ? updated : row) }));
+      setModal(current => current?.type === "detail" && current.reservation.id === updated.id ? { type: "detail", reservation: updated } : current);
+      notify("Booking link and checkout arrangements saved.");
+      if (mode === "live") {
+        try { await reload(); }
+        catch { setError("Your changes were saved. The calendar could not refresh; refresh it before planning the next turnover."); }
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
   async function saveContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1996,6 +2035,12 @@ export default function Workspace({
           onClose={close}
         >
           <ReservationDetail reservation={modal.reservation} state={state} />
+          <ReservationOperations
+            key={modal.reservation.id + ":" + (modal.reservation.updated_at || "initial")}
+            reservation={modal.reservation}
+            busy={busy}
+            onSave={saveReservationOperations}
+          />
           {error && (
             <p role="alert" className="form-error">
               {error}
@@ -2353,6 +2398,8 @@ function ReservationList({
                 <td>
                   {shortDate(r.check_in)} – {shortDate(r.check_out)}
                   <small>{nights(r.check_in, r.check_out)} nights</small>
+                  {checkoutTimeLabel(r.late_checkout_time) ? <small className="reservation-late-checkout">Late checkout · {checkoutTimeLabel(r.late_checkout_time)} Atlanta</small> : null}
+                  {checkoutPlatformPending(r) ? <small className="reservation-platform-pending">Update booking platform</small> : null}
                 </td>
                 <td>
                   <Badge channel={r.channel} />

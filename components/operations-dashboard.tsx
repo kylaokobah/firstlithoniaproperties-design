@@ -42,6 +42,7 @@ import {
   timeLabel,
 } from "@/lib/operations";
 import { addDays, date, iso } from "@/lib/dates";
+import { checkoutPlatformPending, checkoutTimeLabel } from "@/lib/reservation-display";
 
 type Props = {
   mode: "demo" | "live";
@@ -951,7 +952,9 @@ export default function OperationsDashboard({
                     </strong>
                     <p>
                       {row.guest_name} · Check-out {fullDate(row.check_out)}
+                      {checkoutTimeLabel(row.late_checkout_time) ? ` · ${checkoutTimeLabel(row.late_checkout_time)} Atlanta (late checkout)` : ""}
                     </p>
+                    {checkoutPlatformPending(row) ? <p className="reservation-platform-pending">Confirm the checkout-time update in the booking platform.</p> : null}
                   </div>
                   <Button
                     onClick={() => open({ kind: "cleaning", reservation: row })}
@@ -1422,7 +1425,7 @@ function CleaningForm({
   const [serviceDate, setServiceDate] = useState(
     record?.service_date || reservation?.check_out || today,
   );
-  const [start, setStart] = useState(record?.start_time || "10:00");
+  const [start, setStart] = useState(record?.start_time || reservation?.late_checkout_time?.slice(0, 5) || "10:00");
   const [unit, setUnit] = useState(
     record?.unit_id || reservation?.unit_id || "",
   );
@@ -1437,6 +1440,9 @@ function CleaningForm({
         row.id === record?.related_reservation_id) &&
       (!row.unit_id || !unit || row.unit_id === unit),
   );
+  const linkedCheckout = matchingReservations.find(row => row.id === related);
+  const lateCheckout = linkedCheckout?.late_checkout_time?.slice(0, 5);
+  const checkoutDate = linkedCheckout?.check_out;
   return (
     <DialogFrame
       title={record ? "Edit cleaning visit" : "Schedule a cleaning"}
@@ -1540,6 +1546,7 @@ function CleaningForm({
               name="start_time"
               type="time"
               value={start}
+              min={serviceDate === checkoutDate ? lateCheckout : undefined}
               onChange={(e) => setStart(e.target.value)}
               required
             />
@@ -1549,7 +1556,7 @@ function CleaningForm({
             <input
               name="end_time"
               type="time"
-              defaultValue={record?.end_time ?? "13:00"}
+              defaultValue={record?.end_time ?? (reservation?.late_checkout_time ? "" : "13:00")}
               min={start}
             />
           </label>
@@ -1566,10 +1573,12 @@ function CleaningForm({
             {matchingReservations.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.guest_name} · Check-out {fullDate(row.check_out)}
+                {checkoutTimeLabel(row.late_checkout_time) ? ` · ${checkoutTimeLabel(row.late_checkout_time)} late checkout` : ""}
               </option>
             ))}
           </select>
         </label>
+        {lateCheckout ? <div className="inline-note"><Clock3 size={17} /><span>Approved late checkout is {checkoutTimeLabel(lateCheckout)} Atlanta time on {fullDate(checkoutDate!)}. Plan cleaning and the post-clean inspection after departure, and notify the on-site team.{linkedCheckout && checkoutPlatformPending(linkedCheckout) ? " The booking-platform checkout update still needs confirmation." : ""}</span></div> : null}
         <div className="form-columns">
           <label>
             Cost (USD)

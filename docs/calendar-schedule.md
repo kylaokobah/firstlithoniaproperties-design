@@ -17,3 +17,17 @@ The secret-protected `GET /api/cron/sync` remains available for an external sche
 After deployment, verify that `calendar-sync` appears active in the production Schedules dashboard, its target resolves to the private Function, and a manual run completes. Confirm that the private Function has no public route, the external endpoint rejects requests without its secret, and real connected feeds receive fresh timestamps. A successful Next.js build alone does not verify schedule delivery or Airbnb/Vrbo feeds.
 
 References: [Schedules configuration](https://vercel.com/docs/schedules/configuration), [handling runs](https://vercel.com/docs/schedules/handle-runs), [Hobby limits](https://vercel.com/docs/schedules/limits), and [timing, duplicates, and retries](https://vercel.com/docs/schedules/concepts).
+
+## Reservation links and late checkout
+
+Migration `021_reservation_operations.sql` adds workspace-private booking links, approved local late-checkout times and the coordinator's confirmation that the external booking was updated. A metadata save requires the reservation's exact `updated_at` value; it cannot edit imported dates or cancel a channel booking. The latest late checkout is 14:00 Atlanta time. A changed arrival/departure date or cancellation clears the old late-checkout arrangement and its external confirmation. Availability exports remain all-day blocks and contain no guest booking links or checkout notes.
+
+The importer reads supported reservation links from an event's URL or description. It does not construct a booking URL from an event UID, substitute a listing page, or turn a missing link into a known reservation. Coordinator-entered links survive subsequent imports, and a later feed omitting a link does not erase it. Some provider events are availability blocks with no reservation link. Add a verified link manually when a real booking's feed omits it.
+
+Recording a late checkout in CoHost does not update Airbnb or Vrbo. The coordinator must edit the individual booking's checkout time, confirm the platform saved it and notify the cleaner and inspector. Do not change a listing's default time for one guest. Current official guidance: [Airbnb individual reservation times](https://www.airbnb.com/help/article/4181) and [Vrbo reservation edits](https://help.vrbo.com/articles/How-do-I-edit-a-reservation). Airbnb requires reapplying a special time after reservation dates change; CoHost therefore clears old approval metadata on a date change.
+
+## Coordinator occupancy routine
+
+For room rentals only, review genuinely vacant one-night gaps and relax the applicable minimum stay to one night only when permitted and ready. Keep genuine owner, maintenance and occupied blocks. Verify source-platform restrictions and freshness; an iCal feed does not report the reason a night cannot be booked.
+
+At 08:00 Atlanta time, review tonight's unsold rooms for a 3% reduction. If still unsold at 14:00, the next tier is a further 2% off the already reduced price, or 4.94% total before monetary rounding. Apply each tier once per room and night. There is no nightly-rate floor for this strategy. During training, the owner must approve each minimum-stay or price change before it is made. Keep evidence of the original/new rate, room, date, tier, approval and final platform result. This routine does not change whole-home inventory, existing bookings or other nights, and is separate from guest compensation approval. Calendar sync does not write rates or minimum-stay rules to a platform.

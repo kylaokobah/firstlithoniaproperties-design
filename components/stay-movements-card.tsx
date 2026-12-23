@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { addDays, date, initials, iso, nights, shortDate } from "@/lib/dates";
 import { stayMovementsOnDate } from "@/lib/stay-movements";
 import type { Reservation, State } from "@/lib/types";
+import { checkoutPlatformPending, checkoutTimeLabel } from "@/lib/reservation-display";
 
 type MovementTab = "arrivals" | "checkouts";
 const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -200,9 +201,10 @@ export default function StayMovementsCard({
                       {shortDate(selectedDate)}
                       <small>
                         {tab === "checkouts"
-                          ? "Check-out"
+                          ? checkoutTimeLabel(r.late_checkout_time) ? `Late checkout · ${checkoutTimeLabel(r.late_checkout_time)}` : "Check-out"
                           : `${stayNights} ${stayNights === 1 ? "night" : "nights"}`}
                       </small>
+                      {tab === "checkouts" && checkoutPlatformPending(r) ? <small className="reservation-platform-pending">Update booking platform</small> : null}
                     </span>
                   </button>
                 );
