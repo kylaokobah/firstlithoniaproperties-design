@@ -11,7 +11,7 @@ type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
 type Props = { mode: "demo" | "live"; role: "owner" | "coordinator"; api: Api; properties?: { id: string; name: string }[] };
 type Panel = "tasks" | "onboarding" | "checkpoints";
 type Modal = { kind: "task"; task?: TeamTask } | { kind: "session"; session: TrainingSession } | { kind: "checkpoint"; checkpoint: TeamCheckpoint } | { kind: "plan" } | { kind: "members" } | null;
-const demoStorage = "cohost-team-demo-v2";
+const demoStorage = "cohost-team-demo-v3";
 const empty: TeamData = { role: "owner", tasks: [], members: [], properties: [], plan: null, sessions: [], checkpoints: [], images: [] };
 const statusColors: Record<TaskStatus, string> = { pending: "#8b95a1", working_on_it: "#004aad", stuck: "#d6a436", no_resolution: "#c85b49", done: "#38885e", cancelled_task: "#a5aaa2" };
 const results = { pending: "Not assessed", on_track: "On track", needs_support: "Needs support", complete: "Complete" } as const;
@@ -50,14 +50,14 @@ export default function TeamDashboard({ mode, role, api, properties = [] }: Prop
     setLoading(true); setError("");
     if (mode === "demo") {
       let next = createTeamDemo(initialProperties.current);
-      try { const saved = JSON.parse(sessionStorage.getItem(demoStorage) || "null"); if (saved?.version === 2 && Array.isArray(saved.data?.tasks) && Array.isArray(saved.data?.sessions) && Array.isArray(saved.data?.checkpoints)) next = saved.data; } catch {}
+      try { const saved = JSON.parse(sessionStorage.getItem(demoStorage) || "null"); if (saved?.version === 3 && Array.isArray(saved.data?.tasks) && Array.isArray(saved.data?.sessions) && Array.isArray(saved.data?.checkpoints)) next = saved.data; } catch {}
       setData(next); setLoading(false);
     } else void api("/api/team").then(next => { if (active) setData(next as TeamData); }).catch(e => { if (active) setError(e instanceof Error ? e.message : "The team workspace could not be loaded."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [mode, api]);
   useEffect(() => {
     if (mode !== "demo" || loading) return;
-    try { sessionStorage.setItem(demoStorage, JSON.stringify({ version: 2, data })); } catch {}
+    try { sessionStorage.setItem(demoStorage, JSON.stringify({ version: 3, data })); } catch {}
   }, [data, loading, mode]);
   function demoChange(change: (current: TeamData) => TeamData) {
     setData(change);

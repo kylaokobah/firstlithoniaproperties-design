@@ -13,6 +13,22 @@ test('month ends and DST preserve valid local business dates, including longer r
  for(const start of ['2027-01-31','2027-07-01','2026-12-23']){const dates=checkpointSchedule(start).map(x=>x.scheduled_date);assert.equal(dates.at(-1),threeMonthEnd(start));assert.ok(dates.every(x=>x>start&&x<=threeMonthEnd(start)));}
  for(const value of ['2026-02-30','2026-1-01','bad'])assert.throws(()=>planDay(value));
 });
+test('virtual onboarding completes sessions one through five within two weeks and starts session six in week three',()=>{
+ const start='2027-01-28',sessions=trainingSchedule(start);
+ assert.deepEqual(sessions.map(s=>s.scheduled_date),['2027-01-28','2027-01-29','2027-02-01','2027-02-04','2027-02-08','2027-02-11','2027-02-15','2027-02-22']);
+ assert.ok(sessions.slice(0,5).every(s=>s.scheduled_date>=start&&s.scheduled_date<shiftDay(start,14)));
+ assert.equal(sessions[5].scheduled_date,shiftDay(start,14));
+ assert.equal(sessions[6].scheduled_date,shiftDay(sessions[5].scheduled_date,4));
+ assert.equal(sessions[7].scheduled_date,shiftDay(sessions[6].scheduled_date,7));
+ assert.match(sessions[0].title,/Virtual/);
+ assert.match(sessions[3].objectives,/Approved cleaners and inspectors carry out the on-site work/);
+ assert.match(sessions[7].objectives,/remotely/);
+ assert.match(sessions[5].objectives,/any unresolved coverage gap/);
+ assert.equal(threeMonthEnd(start),'2027-04-28');
+ const checkpoints=checkpointSchedule(start);
+ assert.equal(checkpoints[0].scheduled_date,'2027-02-04');
+ assert.equal(checkpoints.at(-1)?.scheduled_date,'2027-04-28');
+});
 test('starter board includes requested work with platform publication gates and a fixed Weslock launch',()=>{
  const tasks=initialTeamTasks('2027-01-28');assert.equal(tasks.length,13);assert.equal(new Set(tasks.map(x=>x.key)).size,tasks.length);
  for(const key of ['upwork','lawton-vrbo-room-1','lawton-vrbo-room-2','lawton-vrbo-room-3','vrbo-messages','airbnb-cohost','vrbo-access','weslock-listing','weslock-cleaner','property-phone','piedmont-zillow'])assert.ok(tasks.some(x=>x.key===key));
