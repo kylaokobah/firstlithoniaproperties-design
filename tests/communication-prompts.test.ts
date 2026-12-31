@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { communicationAIInstructions,guestDraftPrompt,salesDraftPrompt,outreachAnalysisPrompt } from "../lib/communication-prompts";
+import { communicationAIInstructions,guestClarificationPrompt,guestDraftPrompt,salesDraftPrompt,outreachAnalysisPrompt } from "../lib/communication-prompts";
 import { brandedEmailHtml,renderSalesTemplate } from "../lib/communications";
 import type { CommunicationsSettings,PropertyKnowledge,SalesContact,SalesMessage,SalesReply } from "../lib/communications-types";
 import type { PortfolioProperty } from "../lib/portfolio-types";
@@ -103,4 +103,21 @@ test("routine guest purposes answer their actual stage without injecting a forma
  assert.match(communicationAIInstructions,/selected length and no-signature style take precedence/);assert.match(communicationAIInstructions,/presentation choices never override verified facts, privacy, safety, compensation approval/);
  const formal=JSON.parse(guestDraftPrompt({settings,properties:[property],knowledge},{property_id:"p1",audience:"airbnb_support",purpose:"formal_issue",reply_length:"detailed",issue:"Lockout",incoming_message:"Refund me",context:"Approval pending",instructions:""}));
  assert.match(formal.task,/For a refund request without the required explicit owner decision/);assert.equal(formal.company.signature,settings.signature);assert.equal(formal.company_guest_rules,settings.guest_rules);
+});
+
+test("guest preflight asks only missing essentials and cannot compose a reply before the operator answers", () => {
+ const answers=[{question:"What arrival time?",answer:"11:30 AM; owner approved and the room is ready."}];
+ const options={property_id:"p1",audience:"guest",purpose:"pre_arrival" as const,reply_length:"brief" as const,issue:"Early arrival",incoming_message:"Can we check in early?",context:"Lawton Room 1",instructions:"",clarification_answers:answers};
+ const p=JSON.parse(guestClarificationPrompt({settings,properties:[property],knowledge},options));
+ assert.match(p.task,/Before any outgoing reply or review is drafted/);assert.match(p.task,/questions: \[\]/);
+ assert.match(p.output_rules,/Do not write a subject, body, draft/);assert.match(p.output_rules,/separate writing step/);
+ assert.deepEqual(p.operator_clarification_answers,answers);
+ assert.match(p.decision_rules.join(" "),/Do not ask generic approval questions/);assert.match(p.decision_rules.join(" "),/Polly was a great guest/);
+ assert.match(p.decision_rules.join(" "),/Unknown availability, readiness, approval or prices must never be converted into a confirmed offer/);
+ assert.match(p.decision_rules.join(" "),/not known.*not financial authorization/);
+ assert.match(p.policy_precedence.current_early_arrival,/12 PM noon/);assert.match(p.policy_precedence.current_early_arrival,/11:30 AM=\$5/);
+ const draft=JSON.parse(guestDraftPrompt({settings,properties:[property],knowledge},options));
+ assert.match(draft.outgoing_style.conversational_voice,/booking-platform conversation/);assert.match(draft.outgoing_style.conversational_voice,/natural contractions/);
+ assert.match(draft.output_rules,/confirm before sending/);assert.match(draft.output_rules,/withhold the entire draft/);
+ assert.match(communicationAIInstructions,/actual elapsed time proportionately/);assert.match(communicationAIInstructions,/Do not round a partial hour up/);assert.match(communicationAIInstructions,/Never calculate through 3 PM/);
 });
